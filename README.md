@@ -22,6 +22,10 @@ Każdy moduł laboratoryjny zawiera:
 
 ## 📂 Spis Laboratoriów
 
+---
+
+## 🔷 Część I — .NET 8.0 / C# (Sprawozdania 3–10)
+
 ### [Sprawozdanie 3](./Sprawozdanie%203/) — Delegaty, Zdarzenia i Timery
 - **Punkt 1:** Delegaty jedno- i wieloargumentowe, delegaty wbudowane (`Action`, `Func`, `Predicate`).
 - **Punkt 2–5 (SimpleEvent):** Zdarzenia (`event Action`), subskrypcja, odsubskrybowanie i model zdarzeniowy (`Alarm`).
@@ -73,21 +77,25 @@ Każdy moduł laboratoryjny zawiera:
 - **Punkt 4:** Równoległe mnożenie macierzy (Parallel Matrix Multiplication).
 - **Punkt 5:** Równoległe algorytmy metaheurystyczne (Algorytm Mrówkowy ACO dla problemu komiwojażera TSP).
 
-### [Sprawozdanie 11](./Sprawozdanie%2011/) — Synchronizacja, Widoczność, Modyfikator `volatile` i Obiekty Niezmienne (Java)
+---
+
+## ☕ Część II — Java / JDK 21 (Sprawozdania 11–15)
+
+### [Sprawozdanie 11](./Sprawozdanie%2011/) — Synchronizacja, Widoczność, Modyfikator `volatile` i Obiekty Niezmienne
 - **Zadanie 1 (`zadanie1`):** Niezmienna klasa figury geometrycznej `ImmutableRectangle` (`final`, pola `private final`, `translate`, `stretch`, `rotate` o wielokrotność 90°) oraz wielowątkowy program testujący `TestImmutableRectangle`.
 - **Zadanie 2a (`zadanie2a`):** Współdzielona zmienna `volatile long` (`VolatileLongDemo`) — weryfikacja braku rozrywania 64-bitowego (*word tearing*) oraz analiza utraty zapisów przy operacji złożonej.
 - **Zadanie 2b (`zadanie2b`):** Synchronizacja dostępu do zmiennej `long` poprzez blok `synchronized (LOCK)` (`SynchronizedBlockLongDemo`).
 - **Zadanie 2c (`zadanie2c`):** Dostęp do zmiennej `long` poprzez metody `synchronized` w klasie `SharedLongContainer` (`SynchronizedMethodLongDemo`).
 - **Zadanie 2d (`zadanie2d`):** Koordynacja naprzemiennego odczytu i zapisu dwóch wątków za pomocą `wait()` i `notify()` klasy `Object` (`WaitNotifyLongDemo`).
 
-### [Sprawozdanie 12](./Sprawozdanie%2012/) — Kolekcje Bezpieczne Wątkowo i Kolejki Blokujące (Java)
+### [Sprawozdanie 12](./Sprawozdanie%2012/) — Kolekcje Bezpieczne Wątkowo i Kolejki Blokujące
 - **Zadanie 1a (`zadanie1a`):** Wielowątkowy `HashSet` z własną synchronizacją metod i bezpiecznym kopiowaniem `snapshot()` (`SynchronizedHashSetDemo`).
 - **Zadanie 1b (`zadanie1b`):** Dekorator `Collections.synchronizedSet(new HashSet<>())` z jawną ręczną synchronizacją podczas iteracji (`CollectionsSynchronizedSetDemo`).
 - **Zadanie 1c (`zadanie1c`):** Posortowany zbiór współbieżny `ConcurrentSkipListSet` ze słabo spójnymi iteratorami bez blokad (`ConcurrentSkipListSetDemo`).
 - **Zadanie 1d (`zadanie1d`):** Zbiór kopiowany przy zapisie `CopyOnWriteArraySet` dla scenariuszy z przewagą odczytów (`CopyOnWriteArraySetDemo`).
 - **Zadanie 2 (`zadanie2`):** Symulacja konserwatora budynku oraz wątków mieszkańców z użyciem `LinkedBlockingQueue` dla trzech zestawów parametrów obciążenia i pojemności bufora (`MaintenanceSimulationDemo`).
 
-### [Sprawozdanie 13](./Sprawozdanie%2013/) — Synchronizatory Pakietu `java.util.concurrent` (Java)
+### [Sprawozdanie 13](./Sprawozdanie%2013/) — Synchronizatory Pakietu `java.util.concurrent`
 - **Zadanie a (`zadanie_a`):** `CountDownLatch` — jednorazowe bramki startowe i synchronizacja gotowości modułów (`CountDownLatchDemo`).
 - **Zadanie b (`zadanie_b`):** `CyclicBarrier` — wielofazowe obliczenia cykliczne z akcją bariery (`CyclicBarrierDemo`).
 - **Zadanie c (`zadanie_c`):** `Phaser` — elastyczna bariera fazowa z dynamiczną rejestracją i wyrejestrowaniem uczestników (`PhaserDemo`).
@@ -95,7 +103,7 @@ Każdy moduł laboratoryjny zawiera:
 - **Zadanie e (`zadanie_e`):** `Semaphore` — sprawiedliwe zarządzanie pulą połączeń przez ograniczoną liczbę zezwoleń (`SemaphoreDemo`).
 - **Zadanie f (`zadanie_f`):** `SynchronousQueue` — bezpośrednie przekazywanie zleceń jeden-do-jednego bez buforowania (`SynchronousQueueDemo`).
 
-### [Sprawozdanie 14](./Sprawozdanie%2014/) — Anulowanie Zadań, `Lock`, `ReadWriteLock` i Zmienne Atomowe (Java)
+### [Sprawozdanie 14](./Sprawozdanie%2014/) — Anulowanie Zadań, `Lock`, `ReadWriteLock` i Zmienne Atomowe
 - **Zadanie 1a (`zadanie1a`):** Kooperatywne anulowanie zadania za pomocą współdzielonej flagi `volatile` (`CancelByVolatileFlagDemo`).
 - **Zadanie 1b (`zadanie1b`):** Anulowanie zadania przez przerwanie `Thread.interrupt()` i obsługę `InterruptedException` (`CancelByInterruptDemo`).
 - **Zadanie 1c (`zadanie1c`):** Anulowanie asynchronicznego zadania `Callable` poprzez `Future.cancel(true)` (`CancelByFutureDemo`).
@@ -104,7 +112,7 @@ Każdy moduł laboratoryjny zawiera:
 - **Zadanie 2b (`zadanie2b`):** Wyłączne blokowanie czytelników i pisarza za pomocą `ReentrantLock` (`LockAccessDemo`).
 - **Zadanie 2c (`zadanie2c`):** Równoległy odczyt wielu wątków przy użyciu `ReentrantReadWriteLock` (`ReadWriteLockAccessDemo`).
 
-### [Sprawozdanie 15](./Sprawozdanie%2015/) — Framework Fork/Join, Aktywny Obiekt oraz Wielowątkowe Serwery TCP (Java)
+### [Sprawozdanie 15](./Sprawozdanie%2015/) — Framework Fork/Join, Aktywny Obiekt oraz Wielowątkowe Serwery TCP
 - **Zadanie 1a (`zadanie1a`):** Rekurencyjne zliczanie rozmiaru plików w katalogach i podkatalogach przy użyciu `ForkJoinPool` i `RecursiveTask<Long>` (`DirectorySizeForkJoinDemo`).
 - **Zadanie 1b (`zadanie1b`):** Równoległe sortowanie przez scalanie (`MergeSortTask`) z progiem podziału `length > 2` w `ForkJoinPool` (`ForkJoinMergeSortDemo`).
 - **Zadanie 2a (`zadanie2a_sync`, `zadanie2a_active`):** Symulacja windy współdzielonej przez wielu użytkowników w wariancie z metodami `synchronized` oraz jako **Aktywny Obiekt** z priorytetami w `PriorityBlockingQueue` (`SynchronizedElevatorDemo`, `ActiveObjectElevatorDemo`).
