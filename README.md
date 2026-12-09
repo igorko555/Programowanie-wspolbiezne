@@ -8,15 +8,15 @@
 ---
 
 ## 📌 Opis Projektu
-Niniejsze repozytorium zawiera kompletne rozwiązania zadań laboratoryjnych oraz oficjalne sprawozdania z przedmiotu **Programowanie Współbieżne** w środowisku **.NET 8.0 / C#**.
+Niniejsze repozytorium zawiera kompletne rozwiązania zadań laboratoryjnych oraz oficjalne sprawozdania z przedmiotu **Programowanie Współbieżne** w środowisku **.NET 8.0 / C#** (Laboratoria 3–10) oraz **Java / JDK 21** (Laboratoria 11–15).
 
 Każdy moduł laboratoryjny zawiera:
-1. **Działający i skompilowany kod źródłowy (.cs, .csproj, .sln)** — z zachowaniem pełnej izolacji punktów (każde zadanie posiada własny punkt wejścia i może być uruchamiane niezależnie). Wszystkie pliki C# są czyste (zero komentarzy technicznych w kodzie).
+1. **Działający i skompilowany kod źródłowy (.cs, .csproj, .sln lub .java z konfiguracją IntelliJ IDEA)** — z zachowaniem pełnej izolacji punktów (każde zadanie posiada własny punkt wejścia i może być uruchamiane niezależnie). Wszystkie pliki rozwiązań są czyste (zero komentarzy technicznych w kodzie).
 2. **KODY_Z_POYASNYENNYAMI_UA.txt** — szczegółowe objaśnienia każdego wiersza kodu w języku ukraińskim wraz z pytaniami obronnymi i odpowiedziami do kolokwium/obrony.
 3. **Oficjalne Sprawozdania w formacie DOCX**:
-   - `Sprawozdanie_[Nr]_BialeTlo.docx` — wersja oficjalna z białym tłem, zgodna z formatowaniem politechnicznym.
-   - `Sprawozdanie_[Nr]_SzareTlo.docx` — wersja z eleganckim tłem bloków kodu.
-4. **Materiały źródłowe** — oficjalne instrukcje PDF do laboratoriów oraz slajdy wykładowe.
+   - Wersja z szarym tłem bloków kodu (`3ID11B_NAMACHYNSKYI_IHOR_LAB[Nr].docx` / `Sprawozdanie_[Nr]_SzareTlo.docx`).
+   - Wersja z białym tłem (`3ID11B_HIZHOVSKYI_ARTEM_LAB[Nr].docx` / `Sprawozdanie_[Nr]_BialeTlo.docx`).
+4. **Materiały źródłowe** — oficjalne instrukcje PDF do laboratoriów, przykładowe kody bazowe oraz slajdy wykładowe.
 
 ---
 
@@ -72,3 +72,42 @@ Każdy moduł laboratoryjny zawiera:
 - **Punkt 3:** Równoległe sortowanie przez scalanie (Parallel MergeSort z progiem sekwencyjnym).
 - **Punkt 4:** Równoległe mnożenie macierzy (Parallel Matrix Multiplication).
 - **Punkt 5:** Równoległe algorytmy metaheurystyczne (Algorytm Mrówkowy ACO dla problemu komiwojażera TSP).
+
+### [Sprawozdanie 11](./Sprawozdanie%2011/) — Synchronizacja, Widoczność, Modyfikator `volatile` i Obiekty Niezmienne (Java)
+- **Zadanie 1 (`zadanie1`):** Niezmienna klasa figury geometrycznej `ImmutableRectangle` (`final`, pola `private final`, `translate`, `stretch`, `rotate` o wielokrotność 90°) oraz wielowątkowy program testujący `TestImmutableRectangle`.
+- **Zadanie 2a (`zadanie2a`):** Współdzielona zmienna `volatile long` (`VolatileLongDemo`) — weryfikacja braku rozrywania 64-bitowego (*word tearing*) oraz analiza utraty zapisów przy operacji złożonej.
+- **Zadanie 2b (`zadanie2b`):** Synchronizacja dostępu do zmiennej `long` poprzez blok `synchronized (LOCK)` (`SynchronizedBlockLongDemo`).
+- **Zadanie 2c (`zadanie2c`):** Dostęp do zmiennej `long` poprzez metody `synchronized` w klasie `SharedLongContainer` (`SynchronizedMethodLongDemo`).
+- **Zadanie 2d (`zadanie2d`):** Koordynacja naprzemiennego odczytu i zapisu dwóch wątków za pomocą `wait()` i `notify()` klasy `Object` (`WaitNotifyLongDemo`).
+
+### [Sprawozdanie 12](./Sprawozdanie%2012/) — Kolekcje Bezpieczne Wątkowo i Kolejki Blokujące (Java)
+- **Zadanie 1a (`zadanie1a`):** Wielowątkowy `HashSet` z własną synchronizacją metod i bezpiecznym kopiowaniem `snapshot()` (`SynchronizedHashSetDemo`).
+- **Zadanie 1b (`zadanie1b`):** Dekorator `Collections.synchronizedSet(new HashSet<>())` z jawną ręczną synchronizacją podczas iteracji (`CollectionsSynchronizedSetDemo`).
+- **Zadanie 1c (`zadanie1c`):** Posortowany zbiór współbieżny `ConcurrentSkipListSet` ze słabo spójnymi iteratorami bez blokad (`ConcurrentSkipListSetDemo`).
+- **Zadanie 1d (`zadanie1d`):** Zbiór kopiowany przy zapisie `CopyOnWriteArraySet` dla scenariuszy z przewagą odczytów (`CopyOnWriteArraySetDemo`).
+- **Zadanie 2 (`zadanie2`):** Symulacja konserwatora budynku oraz wątków mieszkańców z użyciem `LinkedBlockingQueue` dla trzech zestawów parametrów obciążenia i pojemności bufora (`MaintenanceSimulationDemo`).
+
+### [Sprawozdanie 13](./Sprawozdanie%2013/) — Synchronizatory Pakietu `java.util.concurrent` (Java)
+- **Zadanie a (`zadanie_a`):** `CountDownLatch` — jednorazowe bramki startowe i synchronizacja gotowości modułów (`CountDownLatchDemo`).
+- **Zadanie b (`zadanie_b`):** `CyclicBarrier` — wielofazowe obliczenia cykliczne z akcją bariery (`CyclicBarrierDemo`).
+- **Zadanie c (`zadanie_c`):** `Phaser` — elastyczna bariera fazowa z dynamiczną rejestracją i wyrejestrowaniem uczestników (`PhaserDemo`).
+- **Zadanie d (`zadanie_d`):** `Exchanger` — dwukierunkowa wymiana pełnego i pustego bufora danych w punktach spotkania (`ExchangerDemo`).
+- **Zadanie e (`zadanie_e`):** `Semaphore` — sprawiedliwe zarządzanie pulą połączeń przez ograniczoną liczbę zezwoleń (`SemaphoreDemo`).
+- **Zadanie f (`zadanie_f`):** `SynchronousQueue` — bezpośrednie przekazywanie zleceń jeden-do-jednego bez buforowania (`SynchronousQueueDemo`).
+
+### [Sprawozdanie 14](./Sprawozdanie%2014/) — Anulowanie Zadań, `Lock`, `ReadWriteLock` i Zmienne Atomowe (Java)
+- **Zadanie 1a (`zadanie1a`):** Kooperatywne anulowanie zadania za pomocą współdzielonej flagi `volatile` (`CancelByVolatileFlagDemo`).
+- **Zadanie 1b (`zadanie1b`):** Anulowanie zadania przez przerwanie `Thread.interrupt()` i obsługę `InterruptedException` (`CancelByInterruptDemo`).
+- **Zadanie 1c (`zadanie1c`):** Anulowanie asynchronicznego zadania `Callable` poprzez `Future.cancel(true)` (`CancelByFutureDemo`).
+- **Zadanie 1d (`zadanie1d`):** Zatrzymanie usługi producent-konsument na `BlockingQueue` przy użyciu pigułki z trucizną (`CancelByPoisonPillDemo`).
+- **Zadanie 2a (`zadanie2a`):** Bezblokadowy dostęp dwóch wątków czytających i jednego pisarza przy użyciu `AtomicInteger` (`AtomicAccessDemo`).
+- **Zadanie 2b (`zadanie2b`):** Wyłączne blokowanie czytelników i pisarza za pomocą `ReentrantLock` (`LockAccessDemo`).
+- **Zadanie 2c (`zadanie2c`):** Równoległy odczyt wielu wątków przy użyciu `ReentrantReadWriteLock` (`ReadWriteLockAccessDemo`).
+
+### [Sprawozdanie 15](./Sprawozdanie%2015/) — Framework Fork/Join, Aktywny Obiekt oraz Wielowątkowe Serwery TCP (Java)
+- **Zadanie 1a (`zadanie1a`):** Rekurencyjne zliczanie rozmiaru plików w katalogach i podkatalogach przy użyciu `ForkJoinPool` i `RecursiveTask<Long>` (`DirectorySizeForkJoinDemo`).
+- **Zadanie 1b (`zadanie1b`):** Równoległe sortowanie przez scalanie (`MergeSortTask`) z progiem podziału `length > 2` w `ForkJoinPool` (`ForkJoinMergeSortDemo`).
+- **Zadanie 2a (`zadanie2a_sync`, `zadanie2a_active`):** Symulacja windy współdzielonej przez wielu użytkowników w wariancie z metodami `synchronized` oraz jako **Aktywny Obiekt** z priorytetami w `PriorityBlockingQueue` (`SynchronizedElevatorDemo`, `ActiveObjectElevatorDemo`).
+- **Zadanie 2b (`zadanie2b_sync`, `zadanie2b_active`):** Symulacja drukarki dla wielu użytkowników w wariancie `synchronized` oraz jako **Aktywny Obiekt** z obsługą priorytetów zadań (`SynchronizedPrinterDemo`, `ActiveObjectPrinterDemo`).
+- **Zadanie 3a (`zadanie3a_bank`):** Klient i serwer TCP banku (`DEPOSIT`, `WITHDRAW`, `TRANSFER`, `BALANCE`) z porównaniem 5 strategii puli wątków (`BankComparisonDemo`).
+- **Zadanie 3b (`zadanie3b_shop`):** Klient i serwer TCP sklepu (`LIST`, `BUY`) z ochroną stanów magazynowych i porównaniem 5 wariantów wielowątkowych (`ShopComparisonDemo`).
