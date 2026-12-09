@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Zadanie e - Semaphore" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="zadanie_e.SemaphoreDemo" />
+    <module name="Lab13_Solutions" />
+    <method v="2"><option name="Make" enabled="true" /></method>
+  </configuration>
+</component>

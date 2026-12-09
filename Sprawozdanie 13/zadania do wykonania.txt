@@ -1,0 +1,7 @@
+Proszę stworzyć przykładowe aplikacje prezentujące możliwości następujących synchronizatorów:
+a) CountDownLatch,
+b) CyclicBarrier,
+c) Phaser,
+d) Exchanger,
+e) Semaphore,
+f) SynchronousQueue.

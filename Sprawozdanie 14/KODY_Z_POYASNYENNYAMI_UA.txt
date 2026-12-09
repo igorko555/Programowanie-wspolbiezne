@@ -1,0 +1,576 @@
+================================================================================
+ПОЛІТЕХНІКА СВЕНТОКШИСЬКА (POLITECHNIKA ŚWIĘTOKRZYSKA)
+ФАКУЛЬТЕТ ЕЛЕКТРОТЕХНІКИ, АВТОМАТИКИ ТА ІНФОРМАТИКИ
+КАФЕДРА ІНФОРМАТИЧНИХ СИСТЕМ
+ПРЕДМЕТ: PROGRAMOWANIE WSPÓŁBIEŻNE (JAVA)
+
+ЗВІТ (SPRAWOZDANIE) № 14: СКАСУВАННЯ ЗАДАЧ, БЛОКУВАННЯ LOCK / READWRITELOCK ТА АТОМАРНІ ЗМІННІ
+ГРУПА: 3ID11B | СТУДЕНТИ: Ihor Namachynskyi, Artem Hizhovskyi
+================================================================================
+
+РОЗДІЛ 1. ВИХІДНІ КОДИ ПРОГРАМ З ДЕТАЛЬНИМИ ПОЯСНЕННЯМИ УКРАЇНСЬКОЮ МОВОЮ
+
+--------------------------------------------------------------------------------
+1. ФАЙЛ: Solutions\src\zadanie1a\CancelByVolatileFlagDemo.java
+   (Завдання 1a: Скасування завдання через спільний volatile-прапор)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_14.pdf, розд. 1.1
+--------------------------------------------------------------------------------
+package zadanie1a;
+
+import java.util.concurrent.TimeUnit;
+
+class VolatileStopWorker implements Runnable {
+    // Прапор ОБОВ'ЯЗКОВО має бути volatile: інакше JIT-компілятор може закешувати
+    // його значення в регістрі потоку і цикл while (!canceled) ніколи не завершиться!
+    private volatile boolean canceled = false;
+
+    public void cancel() {
+        System.out.println("[Glowny] Ustawiam flage canceled = true (" + System.nanoTime() + ")");
+        canceled = true;
+    }
+
+    @Override
+    public void run() {
+        long step = 0;
+        long sum = 0;
+        System.out.println("[Zadanie] Rozpoczynam obliczenia...");
+        try {
+            while (!canceled) {
+                step++;
+                sum += step;
+                System.out.printf("[Zadanie] Krok %d | biezaca suma=%d%n", step, sum);
+                TimeUnit.MILLISECONDS.sleep(150);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        System.out.printf("[Zadanie] Zatrzymano czysto przez flage volatile po %d krokach (suma=%d)%n", step, sum);
+    }
+}
+
+public class CancelByVolatileFlagDemo {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Anulowanie zadania za pomoca wspoldzielonej zmiennej volatile\n");
+
+        VolatileStopWorker worker = new VolatileStopWorker();
+        Thread thread = new Thread(worker, "Worker-Volatile");
+        thread.start();
+
+        TimeUnit.MILLISECONDS.sleep(550);
+        worker.cancel();
+        thread.join();
+
+        System.out.println("Watek zakonczyl prace.");
+    }
+}
+
+[НЕДОЛІК ПІДХОДУ З ПРАПОРОМ]:
+Якщо потік у цей момент надовго заблокований усередині `BlockingQueue.take()`, `Thread.sleep(60_000)` або
+`wait()`, він НЕ перевірятиме умову `while (!canceled)`, доки не вийде з блокування. Для негайного виведення
+з блокування використовують переривання `interrupt()`.
+
+--------------------------------------------------------------------------------
+2. ФАЙЛ: Solutions\src\zadanie1b\CancelByInterruptDemo.java
+   (Завдання 1b: Скасування завдання через механізм переривання interrupt())
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_14.pdf, розд. 1.2
+--------------------------------------------------------------------------------
+package zadanie1b;
+
+import java.util.concurrent.TimeUnit;
+
+class InterruptibleWorker extends Thread {
+    @Override
+    public void run() {
+        int step = 0;
+        System.out.println("[Zadanie] Start pracy w watku " + getName());
+        try {
+            // Перевіряємо статус переривання перед кожною ітерацією (не очищуючи прапор на відміну від interrupted())
+            while (!isInterrupted()) {
+                step++;
+                System.out.printf("[Zadanie] Przetwarzanie pakietu #%d%n", step);
+                // Якщо interrupt() приходить під час sleep(), JVM миттєво кидає InterruptedException
+                // і СКИДАЄ прапор переривання назад у false!
+                TimeUnit.MILLISECONDS.sleep(150);
+            }
+        } catch (InterruptedException e) {
+            System.out.println("[Zadanie] Wyjatek InterruptedException! Flaga po wyjatku=" + isInterrupted());
+            // Гарна практика: відновити прапор переривання для коду вищого рівня
+            Thread.currentThread().interrupt();
+        }
+        System.out.println("[Zadanie] Koniec pracy po przerwaniu (przetworzono pakietow: " + step + ")");
+    }
+}
+
+public class CancelByInterruptDemo {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Anulowanie zadania za pomoca przerwania (interrupt)\n");
+
+        InterruptibleWorker worker = new InterruptibleWorker();
+        worker.setName("Worker-Interrupt");
+        worker.start();
+
+        TimeUnit.MILLISECONDS.sleep(550);
+        System.out.println("[Glowny] Wysylam sygnal przerwania worker.interrupt()");
+        worker.interrupt();
+        worker.join();
+
+        System.out.println("Watek zakonczyl prace.");
+    }
+}
+
+--------------------------------------------------------------------------------
+3. ФАЙЛ: Solutions\src\zadanie1c\CancelByFutureDemo.java
+   (Завдання 1c: Скасування завдання через Future.cancel(true))
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_14.pdf, розд. 1.3
+--------------------------------------------------------------------------------
+package zadanie1c;
+
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+public class CancelByFutureDemo {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Anulowanie zadania za pomoca interfejsu Future\n");
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Callable<Long> longTask = () -> {
+            long total = 0;
+            System.out.println("[Zadanie Future] Rozpoczecie obliczen...");
+            try {
+                for (int i = 1; i <= 20; i++) {
+                    total += i * 10L;
+                    System.out.println("[Zadanie Future] Etap " + i + " zakonczony");
+                    TimeUnit.MILLISECONDS.sleep(150);
+                }
+            } catch (InterruptedException e) {
+                System.out.println("[Zadanie Future] Przerwane przez Future.cancel(true) - czyszczenie zasobow");
+                Thread.currentThread().interrupt();
+            }
+            return total;
+        };
+
+        Future<Long> future = executor.submit(longTask);
+        TimeUnit.MILLISECONDS.sleep(520);
+
+        // mayInterruptIfRunning = true: якщо завдання вже виконується, ExecutorService викликає interrupt() на потоці пулу
+        boolean cancelled = future.cancel(true);
+        System.out.println("[Glowny] Wywolano future.cancel(true) -> wynik=" + cancelled);
+        System.out.println("[Glowny] isCancelled=" + future.isCancelled() + ", isDone=" + future.isDone());
+
+        try {
+            // Спроба отримати результат скасованого Future завжди кидає CancellationException
+            Long result = future.get();
+            System.out.println("[Glowny] Wynik zadania: " + result);
+        } catch (CancellationException e) {
+            System.out.println("[Glowny] Przechwycono CancellationException przy wywolaniu future.get()");
+        } catch (ExecutionException e) {
+            System.out.println("[Glowny] Blad wykonania: " + e.getCause());
+        } finally {
+            executor.shutdown();
+            executor.awaitTermination(2, TimeUnit.SECONDS);
+        }
+
+        System.out.println("Egzekutor zamkniety.");
+    }
+}
+
+--------------------------------------------------------------------------------
+4. ФАЙЛ: Solutions\src\zadanie1d\CancelByPoisonPillDemo.java
+   (Завдання 1d: Скасування сервісу виробник-споживач через "отруйну пігулку")
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_14.pdf, розд. 1.4
+--------------------------------------------------------------------------------
+package zadanie1d;
+
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+public class CancelByPoisonPillDemo {
+
+    // Спеціальний об'єкт-маркер (створений через new String(...), щоб бути унікальним посиланням у пам'яті).
+    // Споживач порівнює посилання оператором ==, тому навіть рядок з ідентичним текстом від користувача
+    // не зупинить сервіс помилково. Усі попередні елементи в черзі FIFO гарантовано опрацюються до пігулки!
+    private static final String POISON_PILL = new String("__POISON_PILL__");
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Anulowanie zadania za pomoca pigulki z trucizna (Poison Pill)\n");
+
+        BlockingQueue<String> queue = new LinkedBlockingQueue<>();
+
+        Thread producer = new Thread(() -> {
+            try {
+                for (int i = 1; i <= 5; i++) {
+                    String msg = "Zlecenie-" + i;
+                    queue.put(msg);
+                    System.out.println("[Producent] Dodano: " + msg);
+                    TimeUnit.MILLISECONDS.sleep(100);
+                }
+                System.out.println("[Producent] Wysylam pigulke z trucizna (POISON_PILL)...");
+                queue.put(POISON_PILL);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "Producent");
+
+        Thread consumer = new Thread(() -> {
+            int processed = 0;
+            try {
+                while (true) {
+                    String item = queue.take();
+                    if (item == POISON_PILL) {
+                        System.out.println("[Konsument] Napotkano POISON_PILL -> bezpieczne zakonczenie uslugi!");
+                        break;
+                    }
+                    TimeUnit.MILLISECONDS.sleep(160);
+                    processed++;
+                    System.out.println("[Konsument] Przetworzono: " + item);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            System.out.println("[Konsument] Zakonczono po przetworzeniu " + processed + " elementow.");
+        }, "Konsument");
+
+        producer.start();
+        consumer.start();
+
+        producer.join();
+        consumer.join();
+    }
+}
+
+--------------------------------------------------------------------------------
+5. ФАЙЛ: Solutions\src\zadanie2a\AtomicAccessDemo.java
+   (Завдання 2a: Спільний доступ 2 читачів та 1 письменника через AtomicInteger)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_14.pdf, розд. 4 (Zmienne niepodzielne)
+--------------------------------------------------------------------------------
+package zadanie2a;
+
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+class AtomicAttributeBox {
+    // AtomicInteger реалізований на базі апаратної інструкції процесора CAS (Compare-And-Swap)
+    // без захоплення блокувань ОС чи моніторів (lock-free + wait-free get()).
+    private final AtomicInteger sharedCounter = new AtomicInteger(0);
+
+    public int read() {
+        return sharedCounter.get();
+    }
+
+    public int incrementAndWrite(int delta) {
+        return sharedCounter.addAndGet(delta);
+    }
+}
+
+public class AtomicAccessDemo {
+
+    private static final int WRITER_UPDATES = 10;
+    private static final int READER_CHECKS = 10;
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Wspolbiezny dostep (2 czytelnikow + 1 pisarz): zmienna niepodzielna AtomicInteger\n");
+
+        AtomicAttributeBox box = new AtomicAttributeBox();
+        long startNs = System.nanoTime();
+
+        Thread writer = new Thread(() -> {
+            try {
+                for (int i = 1; i <= WRITER_UPDATES; i++) {
+                    int newVal = box.incrementAndWrite(10);
+                    System.out.printf("[Pisarz     ] Zmodyfikowano atrybut -> %d%n", newVal);
+                    TimeUnit.MILLISECONDS.sleep(100);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "Pisarz");
+
+        Runnable readerTask = () -> {
+            String name = Thread.currentThread().getName();
+            try {
+                for (int i = 1; i <= READER_CHECKS; i++) {
+                    int val = box.read();
+                    System.out.printf("[%-11s] Odczyt #%2d -> wartosc=%d%n", name, i, val);
+                    TimeUnit.MILLISECONDS.sleep(90);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        Thread reader1 = new Thread(readerTask, "Czytelnik-1");
+        Thread reader2 = new Thread(readerTask, "Czytelnik-2");
+
+        writer.start();
+        reader1.start();
+        reader2.start();
+
+        writer.join();
+        reader1.join();
+        reader2.join();
+
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+        System.out.println("\nKoncowa wartosc atrybutu: " + box.read() + " | Czas calkowity: " + elapsedMs + " ms");
+    }
+}
+
+--------------------------------------------------------------------------------
+6. ФАЙЛ: Solutions\src\zadanie2b\LockAccessDemo.java
+   (Завдання 2b: Спільний доступ 2 читачів та 1 письменника через ReentrantLock)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_14.pdf, розд. 3 (Klasa Lock)
+--------------------------------------------------------------------------------
+package zadanie2b;
+
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+
+class LockedDocument {
+    private int versionValue = 0;
+    // Явне взаємовиключне блокування (fair=true: обслуговування в порядку черги)
+    private final Lock lock = new ReentrantLock(true);
+    private final long startNs;
+
+    LockedDocument(long startNs) {
+        this.startNs = startNs;
+    }
+
+    private long elapsedMs() {
+        return (System.nanoTime() - startNs) / 1_000_000L;
+    }
+
+    public int read(String readerName) throws InterruptedException {
+        lock.lock();
+        // ОБОВ'ЯЗКОВИЙ ідіоматичний шаблон: unlock() ЗАВЖДИ в блоці finally!
+        // На відміну від ReadWriteLock, звичайний Lock блокує навіть другого читача, поки перший читає.
+        try {
+            System.out.printf("[%4d ms][%-11s] START odczytu (wylaczny Lock) -> wartosc=%d%n",
+                    elapsedMs(), readerName, versionValue);
+            TimeUnit.MILLISECONDS.sleep(150);
+            System.out.printf("[%4d ms][%-11s] KONIEC odczytu%n", elapsedMs(), readerName);
+            return versionValue;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void write(String writerName, int newValue) throws InterruptedException {
+        lock.lock();
+        try {
+            System.out.printf("[%4d ms][%-11s] START zapisu (wylaczny Lock) -> nowa=%d%n",
+                    elapsedMs(), writerName, newValue);
+            TimeUnit.MILLISECONDS.sleep(200);
+            this.versionValue = newValue;
+            System.out.printf("[%4d ms][%-11s] KONIEC zapisu%n", elapsedMs(), writerName);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public int readFinal() {
+        lock.lock();
+        try {
+            return versionValue;
+        } finally {
+            lock.unlock();
+        }
+    }
+}
+
+public class LockAccessDemo {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Wspolbiezny dostep (2 czytelnikow + 1 pisarz): klasa Lock (ReentrantLock)\n");
+
+        long startNs = System.nanoTime();
+        LockedDocument doc = new LockedDocument(startNs);
+
+        Thread writer = new Thread(() -> {
+            try {
+                for (int i = 1; i <= 3; i++) {
+                    doc.write("Pisarz", i * 100);
+                    TimeUnit.MILLISECONDS.sleep(60);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "Pisarz");
+
+        Runnable readerTask = () -> {
+            String name = Thread.currentThread().getName();
+            try {
+                for (int i = 1; i <= 4; i++) {
+                    doc.read(name);
+                    TimeUnit.MILLISECONDS.sleep(40);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        Thread reader1 = new Thread(readerTask, "Czytelnik-1");
+        Thread reader2 = new Thread(readerTask, "Czytelnik-2");
+
+        reader1.start();
+        reader2.start();
+        TimeUnit.MILLISECONDS.sleep(30);
+        writer.start();
+
+        reader1.join();
+        reader2.join();
+        writer.join();
+
+        long totalMs = (System.nanoTime() - startNs) / 1_000_000L;
+        System.out.println("\nKoncowa wartosc: " + doc.readFinal() + " | Czas calkowity (odczyty sekwencyjne): " + totalMs + " ms");
+    }
+}
+
+--------------------------------------------------------------------------------
+7. ФАЙЛ: Solutions\src\zadanie2c\ReadWriteLockAccessDemo.java
+   (Завдання 2c: Спільний доступ 2 читачів та 1 письменника через ReentrantReadWriteLock)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_14.pdf, розд. 3 (ReadWriteLock, TestLock)
+--------------------------------------------------------------------------------
+package zadanie2c;
+
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+
+class ReadWriteDocument {
+    private int versionValue = 0;
+    // ReadWriteLock розділяє блокування на спільне для читачів (readLock) та виключне для письменника (writeLock).
+    // Кілька читачів можуть заходити в readLock ОДНОЧАСНО, якщо жоден письменник не тримає і не чекає на writeLock!
+    private final ReadWriteLock rwLock = new ReentrantReadWriteLock(true);
+    private final Lock readLock = rwLock.readLock();
+    private final Lock writeLock = rwLock.writeLock();
+    private final long startNs;
+
+    ReadWriteDocument(long startNs) {
+        this.startNs = startNs;
+    }
+
+    private long elapsedMs() {
+        return (System.nanoTime() - startNs) / 1_000_000L;
+    }
+
+    public int read(String readerName) throws InterruptedException {
+        readLock.lock();
+        try {
+            System.out.printf("[%4d ms][%-11s] START wspoldzielonego odczytu (readLock) -> wartosc=%d%n",
+                    elapsedMs(), readerName, versionValue);
+            TimeUnit.MILLISECONDS.sleep(150);
+            System.out.printf("[%4d ms][%-11s] KONIEC odczytu%n", elapsedMs(), readerName);
+            return versionValue;
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    public void write(String writerName, int newValue) throws InterruptedException {
+        writeLock.lock();
+        try {
+            System.out.printf("[%4d ms][%-11s] START wylacznego zapisu (writeLock) -> nowa=%d%n",
+                    elapsedMs(), writerName, newValue);
+            TimeUnit.MILLISECONDS.sleep(200);
+            this.versionValue = newValue;
+            System.out.printf("[%4d ms][%-11s] KONIEC zapisu%n", elapsedMs(), writerName);
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    public int readFinal() {
+        readLock.lock();
+        try {
+            return versionValue;
+        } finally {
+            readLock.unlock();
+        }
+    }
+}
+
+public class ReadWriteLockAccessDemo {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Wspolbiezny dostep (2 czytelnikow + 1 pisarz): ReadWriteLock\n");
+
+        long startNs = System.nanoTime();
+        ReadWriteDocument doc = new ReadWriteDocument(startNs);
+
+        Thread writer = new Thread(() -> {
+            try {
+                for (int i = 1; i <= 3; i++) {
+                    doc.write("Pisarz", i * 100);
+                    TimeUnit.MILLISECONDS.sleep(60);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "Pisarz");
+
+        Runnable readerTask = () -> {
+            String name = Thread.currentThread().getName();
+            try {
+                for (int i = 1; i <= 4; i++) {
+                    doc.read(name);
+                    TimeUnit.MILLISECONDS.sleep(40);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        Thread reader1 = new Thread(readerTask, "Czytelnik-1");
+        Thread reader2 = new Thread(readerTask, "Czytelnik-2");
+
+        reader1.start();
+        reader2.start();
+        TimeUnit.MILLISECONDS.sleep(30);
+        writer.start();
+
+        reader1.join();
+        reader2.join();
+        writer.join();
+
+        long totalMs = (System.nanoTime() - startNs) / 1_000_000L;
+        System.out.println("\nKoncowa wartosc: " + doc.readFinal() + " | Czas calkowity (odczyty rownolegle): " + totalMs + " ms");
+    }
+}
+
+================================================================================
+РОЗДІЛ 2. ШПАРГАЛКА ДЛЯ УСНОГО ЗАХИСТУ ПЕРЕД ВИКЛАДАЧЕМ
+================================================================================
+
+1. Чому застарілий метод `Thread.stop()` небезпечний і заборонений у сучасній Java?
+ВІДПОВІДЬ:
+- `Thread.stop()` вимушено завершує потік асинхронно й миттєво знімає ВСІ захоплені ним монітори, залишаючи
+  спільні об'єкти у напівзміненому (пошкодженому) стані без відновлення інваріантів. Тому в Java застосовується
+  тільки кооперативне скасування (`volatile`-прапор, `interrupt()`, `Future.cancel`, `Poison Pill`).
+
+2. У чому різниця між `Thread.isInterrupted()` і статичним методом `Thread.interrupted()`?
+ВІДПОВІДЬ:
+- `isInterrupted()` лише ЧИТАЄ прапор переривання поточного/цільового потоку, не змінюючи його.
+- `Thread.interrupted()` — статичний метод: повертає статус переривання поточного потоку І ОДРАЗУ ОЧИЩУЄ його на `false`.
+
+3. Як перервати потік, заблокований на сокеті (з матеріалів PW_LAB_14.pdf)?
+ВІДПОВІДЬ:
+- Класичні блокуючі сокети `java.io` (`ServerSocket.accept()`, `InputStream.read()`) НЕ реагують на `interrupt()`.
+  Щоб розблокувати такий потік, потрібно закрити сокет `socket.close()`, що викличе `SocketException` / `IOException`.
+- Канали `java.nio` (`InterruptibleChannel`, наприклад `ServerSocketChannel`) реагують на `interrupt()` потоку і
+  викидають `ClosedByInterruptException`, а `Selector.select()` розблоковується через `selector.close()` (`ClosedSelectorException`).
+
+4. Чому `ReadWriteLock` виявився помітно швидшим за `ReentrantLock` у наших замірах (1302 мс проти 1942 мс)?
+ВІДПОВІДЬ:
+- У `ReentrantLock` двоє читачів змушені читати послідовно (кожен чекає на завершення іншого).
+- У `ReentrantReadWriteLock` обидва читачі одночасно захоплюють `readLock` і читають дані паралельно за час одного
+  читання (~150 мс замість 300 мс), а виключне блокування застосовується лише тоді, коли працює `writeLock`.

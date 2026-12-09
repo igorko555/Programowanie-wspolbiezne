@@ -2,6 +2,12 @@
 [Bb]in/
 [Oo]bj/
 .vs/
+
+## Java & IntelliJ IDEA Build Artifacts
+[Oo]ut/
+*.class
+.idea/workspace.xml
+.idea/usage.statistics.xml
 *.user
 *.suo
 *.userosscache

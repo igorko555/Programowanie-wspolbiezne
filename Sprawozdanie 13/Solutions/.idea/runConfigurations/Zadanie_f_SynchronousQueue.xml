@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Zadanie f - SynchronousQueue" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="zadanie_f.SynchronousQueueDemo" />
+    <module name="Lab13_Solutions" />
+    <method v="2"><option name="Make" enabled="true" /></method>
+  </configuration>
+</component>

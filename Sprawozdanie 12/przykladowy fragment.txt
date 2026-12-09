@@ -1,0 +1,103 @@
+Lab 13 z2 - przykładowy fragment
+Wymagania zaliczenia
+
+import java.util.concurrent.*;
+
+
+public class Simulation {
+
+
+    static final class FailureReport {
+        @Override
+        public String toString() {
+            return "Issue";
+        }
+    }
+
+
+    static final class Resident implements Runnable {
+        private final int id;
+        private final BlockingQueue<FailureReport> queue;
+
+        Resident(int id,
+                 BlockingQueue<FailureReport> queue) {
+            this.id = id;
+            this.queue = queue;
+        }
+
+        @Override
+        public void run() {
+            ThreadLocalRandom rnd = ThreadLocalRandom.current();
+            try {
+                while (true) {
+                    Thread.sleep(1000);
+
+
+                    if (rnd.nextDouble() < 0.5) {
+                        FailureReport report = new FailureReport();
+
+
+                        queue.put(report);
+                        System.out.println("[RESIDENT " + id + "] Issue: " + report);
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    static final class MaintenanceWorker implements Runnable {
+        private final BlockingQueue<FailureReport> queue;
+
+
+        MaintenanceWorker(BlockingQueue<FailureReport> queue) {
+            this.queue = queue;
+
+        }
+
+        @Override
+        public void run() {
+            try {
+                while (true) {
+                    FailureReport report = queue.take();
+
+                    System.out.println("[MAINT] Take: " + report + " | time: 1s");
+                    TimeUnit.SECONDS.sleep(1);
+                    System.out.println("[MAINT] Fixed: " + report);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+
+
+    public static void main(String[] args) throws InterruptedException {
+        int queueCapacity = 50;
+        long simulationMs = 12_000;
+
+        BlockingQueue<FailureReport> queue = new LinkedBlockingQueue<>(queueCapacity);
+
+
+        ExecutorService pool = Executors.newCachedThreadPool();
+
+        pool.execute(new MaintenanceWorker(queue));
+
+        for (int i = 1; i <= 3; i++) {
+            pool.execute(new Resident(
+                    i,
+                    queue
+            ));
+        }
+
+        Thread.sleep(simulationMs);
+
+
+        pool.shutdown();
+        pool.awaitTermination(1, TimeUnit.DAYS);
+
+
+    }
+}

@@ -29,7 +29,7 @@ namespace TaskAdvanced
 
         static void Main(string[] args)
         {
-            Console.WriteLine("Zadanie 3: Kooperatywne anulowanie zadania za pomoca CancellationToken\n");
+            Console.WriteLine("Kooperatywne anulowanie zadania za pomoca CancellationToken\n");
 
             var progress = new Progress<(int, int)>();
             progress.ProgressChanged += (sender, data) =>
@@ -39,7 +39,7 @@ namespace TaskAdvanced
 
             using (var cts = new CancellationTokenSource())
             {
-                cts.CancelAfter(150);
+                cts.CancelAfter(5000);
 
                 Task<int[]> task = calculateSomethingAsync(50, progress, cts.Token);
 
@@ -58,7 +58,8 @@ namespace TaskAdvanced
                 }
             }
 
-            Console.WriteLine("\nZadanie 3 zakonczone.");
+            Console.WriteLine("\nZadanie zakonczone.");
+            Console.ReadKey(true);
         }
     }
 }

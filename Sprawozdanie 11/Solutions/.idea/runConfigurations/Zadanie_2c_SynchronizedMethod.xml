@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Zadanie 2c - SynchronizedMethod" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="zadanie2c.SynchronizedMethodLongDemo" />
+    <module name="Lab11_Solutions" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

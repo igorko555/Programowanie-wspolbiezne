@@ -1,0 +1,667 @@
+================================================================================
+ПОЛІТЕХНІКА СВЕНТОКШИСЬКА (POLITECHNIKA ŚWIĘTOKRZYSKA)
+ФАКУЛЬТЕТ ЕЛЕКТРОТЕХНІКИ, АВТОМАТИКИ ТА ІНФОРМАТИКИ
+КАФЕДРА ІНФОРМАТИЧНИХ СИСТЕМ
+ПРЕДМЕТ: PROGRAMOWANIE WSPÓŁBIEŻNE (JAVA)
+
+ЗВІТ (SPRAWOZDANIE) № 11: СИНХРОНІЗАЦІЯ, ВИДИМІСТЬ, VOLATILE ТА НЕЗМІННІ ОБ'ЄКТИ
+ГРУПА: 3ID11B | СТУДЕНТИ: Ihor Namachynskyi, Artem Hizhovskyi
+================================================================================
+
+РОЗДІЛ 1. ВИХІДНІ КОДИ ПРОГРАМ З ДЕТАЛЬНИМИ ПОЯСНЕННЯМИ УКРАЇНСЬКОЮ МОВОЮ
+
+--------------------------------------------------------------------------------
+1. ФАЙЛ: Solutions\src\zadanie1\ImmutableRectangle.java
+   (Завдання 1: Незмінний клас геометричної фігури — прямокутник)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_11.pdf, розд. 5-6 (Pola finalne, Obiekty niezmienne)
+--------------------------------------------------------------------------------
+package zadanie1;
+
+import java.util.Locale;
+import java.util.Objects;
+
+// Ключове слово final на рівні класу гарантує правило №2 (за Джошуа Блохом):
+// жоден підклас не зможе успадкуватися й перевизначити методи, щоб порушити незмінність.
+// Реалізація Comparable<ImmutableRectangle> відповідає рекомендації з інструкції PW_LAB_11.pdf (стор. 6).
+public final class ImmutableRectangle implements Comparable<ImmutableRectangle> {
+
+    // Правила №3 та №4: усі поля private і final.
+    // За Java Memory Model (JMM) final-поля мають гарантію безпечної ініціалізації (freeze action):
+    // після завершення конструктора будь-який потік побачить актуальні значення цих полів без синхронізації.
+    private final double x;
+    private final double y;
+    private final double width;
+    private final double height;
+
+    // Приватний конструктор не дозволяє створювати об'єкти в обхід фабричного методу of(...)
+    // і гарантує, що посилання this не "втече" під час конструювання.
+    private ImmutableRectangle(double x, double y, double width, double height) {
+        if (!Double.isFinite(x) || !Double.isFinite(y)) {
+            throw new IllegalArgumentException("Wspolrzedne polozenia musza byc liczbami skonczonymi.");
+        }
+        if (!Double.isFinite(width) || !Double.isFinite(height) || width <= 0.0 || height <= 0.0) {
+            throw new IllegalArgumentException("Wymiary prostokata musza byc dodatnie i skonczone.");
+        }
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+    }
+
+    // Статичний фабричний метод (за аналогією з Vector.newInstance у TestImmutable.java)
+    public static ImmutableRectangle of(double x, double y, double width, double height) {
+        return new ImmutableRectangle(x, y, width, height);
+    }
+
+    // Лише геттери; жодних сеттерів або мутуючих методів (Правило №1).
+    public double getX() {
+        return x;
+    }
+
+    public double getY() {
+        return y;
+    }
+
+    public double getWidth() {
+        return width;
+    }
+
+    public double getHeight() {
+        return height;
+    }
+
+    public double getArea() {
+        return width * height;
+    }
+
+    public double getPerimeter() {
+        return 2.0 * (width + height);
+    }
+
+    // Зсув фігури: не змінює поточний об'єкт, а повертає НОВИЙ екземпляр ImmutableRectangle.
+    // Якщо зсув нульовий (0, 0), можна безпечно повернути this (оптимізація без зайвої алокації).
+    public ImmutableRectangle translate(double dx, double dy) {
+        if (!Double.isFinite(dx) || !Double.isFinite(dy)) {
+            throw new IllegalArgumentException("Wektor przesuniecia musi zawierac wartosci skonczone.");
+        }
+        if (dx == 0.0 && dy == 0.0) {
+            return this;
+        }
+        return new ImmutableRectangle(x + dx, y + dy, width, height);
+    }
+
+    // Розтягування фігури за осями X та Y з перевіркою додатності коефіцієнтів.
+    public ImmutableRectangle stretch(double factorX, double factorY) {
+        if (!Double.isFinite(factorX) || !Double.isFinite(factorY) || factorX <= 0.0 || factorY <= 0.0) {
+            throw new IllegalArgumentException("Wspolczynniki rozciagania musza byc dodatnie.");
+        }
+        if (factorX == 1.0 && factorY == 1.0) {
+            return this;
+        }
+        return new ImmutableRectangle(x, y, width * factorX, height * factorY);
+    }
+
+    // Перевантаження для рівномірного масштабування в обидва боки.
+    public ImmutableRectangle stretch(double uniformFactor) {
+        return stretch(uniformFactor, uniformFactor);
+    }
+
+    // Поворот навколо власного центру фігури ТІЛЬКИ на кут, кратний 90 градусам.
+    // При будь-якому іншому куті (наприклад, 45) кидає IllegalArgumentException.
+    public ImmutableRectangle rotate(int degrees) {
+        if (degrees % 90 != 0) {
+            throw new IllegalArgumentException(
+                    "Dozwolony jest wylacznie obrot o wielokrotnosc 90 stopni, podano: " + degrees);
+        }
+        // Math.floorMod коректно зводить навіть від'ємні кути (наприклад, -270 -> +1 чвертьобороту).
+        int quarterTurns = Math.floorMod(degrees / 90, 4);
+        // Для 0 та 180 градусів ширина і висота прямокутника відносно центру не змінюються.
+        if (quarterTurns == 0 || quarterTurns == 2) {
+            return this;
+        }
+        // Для 90 та 270 градусів ширина і висота міняються місцями в новому об'єкті.
+        return new ImmutableRectangle(x, y, height, width);
+    }
+
+    @Override
+    public int compareTo(ImmutableRectangle other) {
+        return Double.compare(this.getArea(), other.getArea());
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof ImmutableRectangle)) {
+            return false;
+        }
+        ImmutableRectangle other = (ImmutableRectangle) obj;
+        return Double.compare(other.x, x) == 0
+                && Double.compare(other.y, y) == 0
+                && Double.compare(other.width, width) == 0
+                && Double.compare(other.height, height) == 0;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(x, y, width, height);
+    }
+
+    @Override
+    public String toString() {
+        return String.format(Locale.US,
+                "ImmutableRectangle[x=%.2f, y=%.2f, width=%.2f, height=%.2f, pole=%.2f]",
+                x, y, width, height, getArea());
+    }
+}
+
+--------------------------------------------------------------------------------
+2. ФАЙЛ: Solutions\src\zadanie1\TestImmutableRectangle.java
+   (Тестова програма для перевірки незмінності та багатопотокової безпеки)
+--------------------------------------------------------------------------------
+package zadanie1;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class TestImmutableRectangle {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Test niezmiennej klasy geometrycznej ImmutableRectangle\n");
+
+        // Створення початкового незмінного прямокутника
+        ImmutableRectangle original = ImmutableRectangle.of(10.0, 20.0, 8.0, 4.0);
+        System.out.println("Obiekt poczatkowy:         " + original);
+
+        // Кожна операція повертає новий екземпляр, не чіпаючи original
+        ImmutableRectangle moved = original.translate(5.0, -3.5);
+        ImmutableRectangle rotated90 = moved.rotate(90);
+        ImmutableRectangle rotated270 = rotated90.rotate(-270);
+        ImmutableRectangle stretched = rotated90.stretch(2.0, 1.5);
+
+        System.out.println("Po przesunieciu (+5, -3.5): " + moved);
+        System.out.println("Po obrocie o 90 st.:       " + rotated90);
+        System.out.println("Po obrocie o -270 st.:     " + rotated270);
+        System.out.println("Po rozciagnieciu (2x,1.5x): " + stretched);
+        System.out.println("Oryginal po operacjach:    " + original);
+
+        // Перевірка рівності (equals) та порівняння площ (compareTo)
+        ImmutableRectangle referenceCopy = ImmutableRectangle.of(10.0, 20.0, 8.0, 4.0);
+        System.out.println("\nWeryfikacja niezmiennosci oryginalu (equals): " + original.equals(referenceCopy));
+        System.out.println("Porownanie pol (original vs stretched): " + original.compareTo(stretched));
+
+        // Негативні тести: некоректний кут повороту та від'ємний коефіцієнт розтягування
+        try {
+            original.rotate(45);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Przechwycono oczekiwany blad obrotu o 45 st.: " + e.getMessage());
+        }
+
+        try {
+            original.stretch(-2.0, 1.0);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Przechwycono oczekiwany blad rozciagania: " + e.getMessage());
+        }
+
+        // Багатопотоковий тест: 4 потоки одночасно працюють зі спільним об'єктом original без будь-якого lock!
+        // Оскільки стан об'єкта не може змінитися, кожен потік отримує ідентичний детермінований результат.
+        final int threadCount = 4;
+        final int iterations = 10_000;
+        List<Thread> workers = new ArrayList<>();
+        ImmutableRectangle[] results = new ImmutableRectangle[threadCount];
+
+        for (int t = 0; t < threadCount; t++) {
+            final int workerId = t;
+            Thread worker = new Thread(() -> {
+                ImmutableRectangle local = original;
+                for (int i = 0; i < iterations; i++) {
+                    local = original
+                            .translate(2.0, 3.0)
+                            .rotate(90)
+                            .stretch(1.5, 2.0)
+                            .rotate(180);
+                }
+                results[workerId] = local;
+            });
+            workers.add(worker);
+            worker.start();
+        }
+
+        for (Thread worker : workers) {
+            worker.join();
+        }
+
+        boolean allEqual = true;
+        for (int t = 1; t < threadCount; t++) {
+            if (!results[0].equals(results[t])) {
+                allEqual = false;
+                break;
+            }
+        }
+
+        System.out.println("\nTest wielowatkowy (" + threadCount + " watki x " + iterations + " iteracji):");
+        System.out.println("Wynik wspolbiezny:         " + results[0]);
+        System.out.println("Wszystkie watki zgodne:    " + allEqual);
+        System.out.println("Oryginal nadal nienaruszony: " + original.equals(referenceCopy));
+    }
+}
+
+[АРХІТЕКТУРНИЙ АНАЛІЗ ЗАВДАННЯ 1]:
+- Чому 5 правил Блоха (final class, private final поля, без мутаторів, приватний конструктор, жодних
+  мутабельних посилань назовні) роблять об'єкт потокобезпечним без synchronized?
+  Тому що стан об'єкта встановлюється один раз у конструкторі, а final-поля в JMM мають спеціальну
+  семантику безпечної публікації: JVM вставляє memory barrier (StoreStore) у кінці конструктора.
+  Потоки бачать поля ініціалізованими навіть без зовнішнього блокування.
+- Навіщо перевизначено equals() та hashCode()? Щоб порівнювати фігури за значеннями координат і
+  розмірів (логічна рівність), а не за адресою посилання в купі, що необхідно для тестів і колекцій.
+
+--------------------------------------------------------------------------------
+3. ФАЙЛ: Solutions\src\zadanie2a\VolatileLongDemo.java
+   (Завдання 2a: Спільна змінна long із модифікатором volatile)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_11.pdf, розд. 2.4 (Modyfikator volatile, TestLongVolatile)
+--------------------------------------------------------------------------------
+package zadanie2a;
+
+public class VolatileLongDemo {
+
+    private static final int ITERATIONS = 200_000;
+
+    // Ключове слово volatile для 64-бітного long у Java гарантує дві речі:
+    // 1) Видимість (visibility) через відношення happens-before: запис одного потоку одразу
+    //    скидається в головну пам'ять (або узгоджується кешем CPU), і інші потоки читають свіже значення.
+    // 2) Атомарність одиничного читання та одиничного запису 64-бітного long/double
+    //    (на 32-бітній JVM без volatile 64-бітний long може читатися/писатися двома 32-бітними операціями!).
+    private static volatile long sharedLong = 0L;
+
+    // Друге volatile-поле для демонстрації обмеження volatile при складеній операції (x = x + 1).
+    private static volatile long volatileCounter = 0L;
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Dostep do wspoldzielonej zmiennej typu long: modyfikator volatile\n");
+
+        // Масив на 2 слоти: кожен потік пише у свій індекс (0 або 1) — немає потреби в додаткових блокуваннях.
+        int[] tornReadsPerThread = new int[2];
+        Thread worker1 = new Thread(() -> tornReadsPerThread[0] = runWordTearingCheck(1), "Watek-1");
+        Thread worker2 = new Thread(() -> tornReadsPerThread[1] = runWordTearingCheck(2), "Watek-2");
+
+        worker1.start();
+        worker2.start();
+        worker1.join();
+        worker2.join();
+
+        int totalTornReads = tornReadsPerThread[0] + tornReadsPerThread[1];
+        long finalLow = sharedLong & 0xFFFFFFFFL;
+        long finalHigh = sharedLong >>> 32;
+        System.out.printf("Faza 1 (odczyt i zapis volatile long): koncowa wartosc 0x%016X (high=%d, low=%d)%n",
+                sharedLong, finalHigh, finalLow);
+        System.out.println("Liczba bledow rozerwania 64-bitowego (word tearing): " + totalTornReads);
+
+        // ФАЗА 2: Демонстрація того, що volatile НЕ робить атомарною складену операцію читання+модифікації+запису.
+        // Обидва потоки читають volatileCounter, додають 1 і записують назад без lock — виникає стан гонитви!
+        Thread inc1 = new Thread(() -> {
+            for (int i = 0; i < ITERATIONS; i++) {
+                volatileCounter = volatileCounter + 1L;
+            }
+        });
+        Thread inc2 = new Thread(() -> {
+            for (int i = 0; i < ITERATIONS; i++) {
+                volatileCounter = volatileCounter + 1L;
+            }
+        });
+
+        inc1.start();
+        inc2.start();
+        inc1.join();
+        inc2.join();
+
+        long expected = 2L * ITERATIONS;
+        System.out.println("\nFaza 2 (zlozona operacja odczyt + zapis na volatile bez blokady):");
+        System.out.println("Oczekiwana wartosc: " + expected);
+        System.out.println("Rzeczywista wartosc: " + volatileCounter);
+        System.out.println("Utracone zapisy:     " + (expected - volatileCounter));
+    }
+
+    private static int runWordTearingCheck(int threadId) {
+        int localTornReads = 0;
+        for (int i = 1; i <= ITERATIONS; i++) {
+            // Одиничний атомарний volatile-читання 64-бітного long
+            long current = sharedLong;
+            long low = current & 0xFFFFFFFFL;
+            long high = current >>> 32;
+            // Оскільки в записі обидві половини рівні, будь-яке low != high означало б "розірване" 64-бітне слово
+            if (low != high) {
+                localTornReads++;
+            }
+
+            // Пакуємо ідентичне 32-бітне число в молодші та старші 32 біти 64-бітного long
+            long halfWord = ((long) threadId << 24) | i;
+            sharedLong = halfWord | (halfWord << 32);
+
+            if (i % 100_000 == 0) {
+                System.out.printf("[%s] iteracja %d -> odczytano high=%d, low=%d%n",
+                        Thread.currentThread().getName(), i, high, low);
+            }
+        }
+        return localTornReads;
+    }
+}
+
+[АРХІТЕКТУРНИЙ АНАЛІЗ ЗАВДАННЯ 2a]:
+- Чому Фаза 1 дає 0 розірваних читань (torn reads), а Фаза 2 втрачає ~100 000 записів?
+  Модифікатор volatile робить кожне окреме читання (volatile read) та запис (volatile write)
+  неподільним і забороняє переупорядкування інструкцій компілятором/процесором. Але вираз
+  `volatileCounter = volatileCounter + 1L` складається з ТРЬОХ кроків: 1) читання, 2) +1 у регістрі,
+  3) запис. Між кроком 1 і кроком 3 інший потік встигає прочитати те саме старе значення, і один із
+  записів затирає інший (Lost Update). Для атомарності складених операцій потрібен synchronized або AtomicLong.
+
+--------------------------------------------------------------------------------
+4. ФАЙЛ: Solutions\src\zadanie2b\SynchronizedBlockLongDemo.java
+   (Завдання 2b: Спільна змінна long із блоком synchronized)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_11.pdf, розд. 2.1 (Blok synchronizowany)
+--------------------------------------------------------------------------------
+package zadanie2b;
+
+public class SynchronizedBlockLongDemo {
+
+    private static final int THREAD_COUNT = 3;
+    private static final int ITERATIONS = 100_000;
+
+    // Приватний фінальний об'єкт-блокування (monitor lock).
+    // Використання окремого private final Object LOCK краще за synchronized(SomeClass.class),
+    // бо зовнішній код не може випадково захопити цей самий монітор і спричинити Deadlock.
+    private static final Object LOCK = new Object();
+    private static long sharedValue = 0L;
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Dostep do wspoldzielonej zmiennej typu long: blok synchronized\n");
+
+        Thread[] threads = new Thread[THREAD_COUNT];
+        for (int t = 0; t < THREAD_COUNT; t++) {
+            final int id = t + 1;
+            threads[t] = new Thread(() -> {
+                for (int i = 1; i <= ITERATIONS; i++) {
+                    long updated;
+                    // Критична секція: у цей блок у будь-який момент часу входить лише ОДИН потік.
+                    // Блок synchronized гарантує і взаємне виключення (atomicity всієї транзакції
+                    // read -> modify -> write), і видимість змін (memory barrier при виході з монітора).
+                    synchronized (LOCK) {
+                        long current = sharedValue;
+                        updated = current + 1L;
+                        sharedValue = updated;
+                    }
+                    // Вивід у консоль винесено ЗА МЕЖІ synchronized-блоку, щоб не тримати блокування
+                    // під час повільної операції вводу-виводу I/O.
+                    if (i % 50_000 == 0) {
+                        System.out.printf("[Watek-%d] iteracja %d -> zapisana wartosc: %d%n", id, i, updated);
+                    }
+                }
+            }, "Watek-" + id);
+            threads[t].start();
+        }
+
+        for (Thread thread : threads) {
+            thread.join();
+        }
+
+        // Навіть фінальне читання виконуємо під тим самим монітором LOCK (або після join(), що теж створює happens-before)
+        long finalValue;
+        synchronized (LOCK) {
+            finalValue = sharedValue;
+        }
+
+        long expected = (long) THREAD_COUNT * ITERATIONS;
+        System.out.println("\nOczekiwana wartosc koncowa: " + expected);
+        System.out.println("Odczytana wartosc koncowa:  " + finalValue);
+        System.out.println("Zgodnosc danych:            " + (expected == finalValue));
+    }
+}
+
+--------------------------------------------------------------------------------
+5. ФАЙЛ: Solutions\src\zadanie2c\SynchronizedMethodLongDemo.java
+   (Завдання 2c: Спільна змінна long із синхронізованими методами)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_11.pdf, розд. 2.2 (Metoda synchronizowana)
+--------------------------------------------------------------------------------
+package zadanie2c;
+
+class SharedLongContainer {
+    private long value = 0L;
+
+    // Нестатичний synchronized-метод автоматично захоплює монітор поточного екземпляра (this).
+    // Тобто read(), write() та readAndIncrement() взаємно виключають один одного на одному об'єкті.
+    public synchronized long read() {
+        return value;
+    }
+
+    public synchronized void write(long newValue) {
+        this.value = newValue;
+    }
+
+    // Складена операція "прочитати -> змінити -> записати" інкапсульована в одному synchronized-методі.
+    // Якби потоки викликали окремо read(), а потім поза межами методу write(val + 1),
+    // між цими двома викликами монітор звільнявся б (помилка check-then-act / race condition)!
+    public synchronized long readAndIncrement(long delta) {
+        long current = this.value;
+        long updated = current + delta;
+        this.value = updated;
+        return updated;
+    }
+}
+
+public class SynchronizedMethodLongDemo {
+
+    private static final int THREAD_COUNT = 3;
+    private static final int ITERATIONS = 100_000;
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Dostep do wspoldzielonej zmiennej typu long: metody synchronized\n");
+
+        SharedLongContainer container = new SharedLongContainer();
+        container.write(1000L);
+        System.out.println("Wartosc poczatkowa (odczyt metoda synchronized): " + container.read());
+
+        Thread[] threads = new Thread[THREAD_COUNT];
+        for (int t = 0; t < THREAD_COUNT; t++) {
+            final int id = t + 1;
+            threads[t] = new Thread(() -> {
+                for (int i = 1; i <= ITERATIONS; i++) {
+                    long updated = container.readAndIncrement(1L);
+                    if (i % 50_000 == 0) {
+                        System.out.printf("[Watek-%d] iteracja %d -> wartosc po zapisie: %d%n", id, i, updated);
+                    }
+                }
+            }, "Watek-" + id);
+            threads[t].start();
+        }
+
+        for (Thread thread : threads) {
+            thread.join();
+        }
+
+        long expected = 1000L + (long) THREAD_COUNT * ITERATIONS;
+        long actual = container.read();
+        System.out.println("\nOczekiwana wartosc koncowa: " + expected);
+        System.out.println("Odczytana wartosc koncowa:  " + actual);
+        System.out.println("Zgodnosc danych:            " + (expected == actual));
+    }
+}
+
+--------------------------------------------------------------------------------
+6. ФАЙЛ: Solutions\src\zadanie2d\WaitNotifyLongDemo.java
+   (Завдання 2d: Координація потоків через wait() та notify() класу Object)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_11.pdf, розд. 2.3 (Monitor, TestObject)
+--------------------------------------------------------------------------------
+package zadanie2d;
+
+class LongMonitorBuffer {
+    private long value = 0L;
+    // Прапор черги: true -> ходить Watek-A, false -> ходить Watek-B
+    private boolean firstThreadTurn = true;
+
+    public synchronized void exchangeAndAdd(String name, int round, boolean isFirstThread, long delta)
+            throws InterruptedException {
+        // КРИТИЧНО ВАЖЛИВО: перевіряти умову через while (...), а НЕ через if (...)!
+        // Причина 1: захист від хибних пробуджень (spurious wakeups) на рівні ОС/JVM.
+        // Причина 2: якщо умова ще не виконана після пробудження іншим потоком, потік має знову заснути.
+        // Виклик wait() тимчасово звільняє монітор this і переводить потік у стан WAITING.
+        while (firstThreadTurn != isFirstThread) {
+            wait();
+        }
+
+        long previous = value;
+        value = previous + delta;
+        // Друк усередині критичної секції гарантує, що порядок рядків у консолі точно відповідає
+        // фактичному порядку виконання кроків під монітором.
+        System.out.printf("[%s | Runda %d] odczyt: %3d -> zapis (+%2d): %3d%n",
+                name, round, previous, delta, value);
+
+        // Передаємо хід другому потоку та будимо потік із Wait Set монітора.
+        // Для рівно двох потоків із бінарною чергою достатньо notify(); у загальному випадку для >2 потоків
+        // безпечніше використовувати notifyAll(), щоб не розбудити "не той" потік.
+        firstThreadTurn = !isFirstThread;
+        notify();
+    }
+
+    public synchronized long getValue() {
+        return value;
+    }
+}
+
+public class WaitNotifyLongDemo {
+
+    private static final int ROUNDS = 8;
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Dostep do wspoldzielonej zmiennej typu long: wait() oraz notify()\n");
+
+        LongMonitorBuffer buffer = new LongMonitorBuffer();
+
+        Thread threadA = new Thread(() -> {
+            try {
+                for (int i = 1; i <= ROUNDS; i++) {
+                    buffer.exchangeAndAdd("Watek-A", i, true, 10L);
+                    Thread.sleep(30);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "Watek-A");
+
+        Thread threadB = new Thread(() -> {
+            try {
+                for (int i = 1; i <= ROUNDS; i++) {
+                    buffer.exchangeAndAdd("Watek-B", i, false, 1L);
+                    Thread.sleep(30);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "Watek-B");
+
+        // Навіть якщо threadB стартує першим, він побачить firstThreadTurn == true і безпечно засне у wait(),
+        // доки threadA не виконає свій перший крок і не викличе notify().
+        threadB.start();
+        threadA.start();
+
+        threadA.join();
+        threadB.join();
+
+        long expected = ROUNDS * (10L + 1L);
+        System.out.println("\nOczekiwana wartosc koncowa: " + expected);
+        System.out.println("Odczytana wartosc koncowa:  " + buffer.getValue());
+    }
+}
+
+================================================================================
+РОЗДІЛ 2. ВІДПОВІДІ НА ТЕОРЕТИЧНІ ПИТАННЯ З ІНСТРУКЦІЇ PW_LAB_11.pdf ТА PW_BD1_01.pdf
+(ДЛЯ ПІДГОТОВКИ ДО ЗАХИСТУ ПЕРЕД ВИКЛАДАЧЕМ)
+================================================================================
+
+1. TestIntVolatile.java — Чи змінює щось видалення volatile з полів i та j?
+ВІДПОВІДЬ:
+- З `volatile` гарантується видимість (visibility) і заборона переупорядкування: потік `two()` не
+  закешує `i` та `j` у регістрах/локальному кеші назавжди і завжди бачить інкременти, хоча через
+  відсутність атомарності між читанням `tmpI = i` та `tmpJ = j` (або втручання `one()`) умова
+  `tmpI > tmpJ + 1` усе одно може спрацювати, коли `one()` просунеться далеко вперед.
+- Якщо ВИДАЛИТИ `volatile`:
+  1) Компілятор JIT має право підняти читання `i` та `j` за межі циклу `while(true)` (hoisting),
+     і потік `two()` може вічно друкувати `0;0`, не помічаючи оновлень із потоку `one()`.
+  2) Комплілятор/CPU може переупорядкувати читання або запис `i++` та `j++` (`j` може оновитися раніше
+     за `i` або читач прочитає свіже `i` та застаріле `j`), через що `tmpI > tmpJ + 1` виникає значно частіше.
+
+2. TestLongVolatile.java — Чи змінює щось видалення volatile зі змінної long i?
+ВІДПОВІДЬ:
+- За специфікацією Java Memory Model (JLS §17.7) не-volatile змінні типу `long` та `double` (64 біти)
+  машина JVM (особливо 32-бітна) може читати й записувати як ДВІ окремі 32-бітні операції (word tearing).
+- Без `volatile` потік `read()` може прочитати молодші 32 біти нового значення і старші 32 біти старого
+  (або навпаки), через що `l != h` спрацює і програма впаде з помилкою. Крім того, без `volatile`
+  читач може взагалі не бачити записів іншого потоку через кешування.
+- З `volatile` кожне читання і запис 64-бітного `long` за специфікацією JMM є атомарним (word tearing
+  неможливий навіть на 32-бітній JVM) та гарантує миттєву видимість. (На 64-бітних сучасних CPU JVM
+  зазвичай і так робить 64-бітний доступ вирівняного `long` за одну інструкцію, але гарантія видимості
+  все одно потребує `volatile`).
+
+3. TestSynchronized.java — У яких місцях потрібно прибрати коментар, щоб програма працювала коректно?
+ВІДПОВІДЬ:
+- Потрібно розкоментувати `/* synchronized */` на самій сигнатурі методу `method()`:
+  `synchronized public int method()` (АБО обгорнути все тіло методу одним спільним блоком `synchronized (this)`).
+- Якщо розкоментувати лише окремі внутрішні блоки `synchronized (this)` (навколо кожного `if` або навколо
+  `return ++i`), помилка НЕ зникне! Адже між перевіркою `if (i == 0)` та виконанням другого блоку `if (i == 1)`
+  монітор відпускається, інший потік встигає змінити `i`, і `i` вийде за межі `[0, 1]` (наприклад, стане `2` або `-1`),
+  викликавши `ERROR`.
+
+4. TestSynchronizedBlock.java та MyObjectSync.java — Яка різниця після видалення коментаря?
+ВІДПОВІДЬ:
+- Без `synchronized (value)` / `synchronized public int method()` кілька потоків одночасно перевіряють
+  `value.value` (чи `i`) і модифікують його без взаємного виключення. Виникає стан гонитви (TOCTOU / lost update):
+  значення стає `-1` або `2`, і програма завершується через `System.exit(1)` з повідомленням `"ERROR"`.
+- Після розкоментування `synchronized` критична секція стає атомарною — одночасно лише один потік
+  перевіряє і змінює `0 <-> 1`, тому програма працює безкінечно без жодних помилок.
+
+5. TestObject.java (PW_LAB_11.pdf, стор. 4 у PW_BD1_01.pdf) — Чи змінює щось розміщення циклу while (true) усередині блоку synchronized (b)?
+ВІДПОВІДЬ:
+- Це залежить від взаємодії з `wait()`! На перший погляд: у `ReaderThread` і `WriterThread` в кінці кожної
+  ітерації все одно викликається `b.wait()`, який ВІДПУСКАЄ монітор `b`! Тож інші потоки зможуть зайти в `synchronized (b)`.
+- ПРОТЕ різниця є в двох моментах:
+  1) Повторне захоплення монітора: якщо `while (true)` поза `synchronized (b)`, на кожній ітерації потік
+     виходить з монітора і знову конкурує за вхід у нього на наступній ітерації. Якщо `while (true)` всередині
+     `synchronized (b)`, потік заходить у монітор лише один раз на старті (а далі прокидається з `wait()`).
+  2) Якщо додати умову виходу з циклу (замість `while(true)`), при циклі всередині `synchronized` другий потік
+     може ніколи не діждатися звільнення блокування, доки перший не викличе `wait()` або не вийде з усього циклу,
+     а також під час `Thread.sleep(t)` (який НЕ відпускає монітор!) потік утримуватиме блокування довше.
+
+6. Розділ "Publikacja obiektu" (Holder) — Чи забезпечує наведений приклад безпечну публікацію?
+   ```java
+   public Holder holder;
+   public void initialize() { holder = new Holder(42); }
+   ```
+ВІДПОВІДЬ:
+- НІ, не забезпечує! Без синхронізації (або `volatile`, `AtomicReference`, `final`, чи ініціалізації в `static`)
+  інший потік може побачити посилання `holder != null` РАНІШЕ, ніж побачить ініціалізоване поле всередині
+  об'єкта `Holder` (через переупорядкування записів процесором або компілятором — unsafe publication), і отримає
+  неконсистентний стан (наприклад, `0` замість `42` або `AssertionError`).
+
+================================================================================
+РОЗДІЛ 3. ШПАРГАЛКА ДЛЯ УСНОГО ЗАХИСТУ ЗАВДАНЬ 1 ТА 2
+================================================================================
+
+1. Чому в `WaitNotifyLongDemo` використано `while (firstThreadTurn != isFirstThread) wait();`, а не `if`?
+ВІДПОВІДЬ:
+- Через можливі хибні пробудження (spurious wakeups), дозволені специфікацією JVM і ОС (POSIX/Windows),
+  а також через те, що між викликом `notify()` та повторним захопленням монітора інший потік міг змінити стан.
+  Цикл `while` змушує потік заново перевірити умову-предикат перед входом у критичну роботу.
+
+2. У чому різниця між `Thread.sleep()` та `Object.wait()`?
+ВІДПОВІДЬ:
+- `Thread.sleep(ms)` НЕ відпускає захоплений монітор (`synchronized`), і прокидається лише за таймером або `interrupt()`.
+- `Object.wait()` МОЖНА викликати тільки всередині `synchronized`-блоку/методу; він негайно ВІДПУСКАЄ монітор об'єкта,
+  щоб інші потоки могли увійти і змінити стан, а прокинувшись (після `notify`/`notifyAll`), потік знову заново
+  захоплює монітор перед продовженням виконання.
+
+3. Які п'ять правил створення незмінного класу в Java?
+ВІДПОВІДЬ:
+1) Не надавати жодних методів, що змінюють стан об'єкта (жодних сеттерів).
+2) Заборонити перевизначення методів (клас `final`, або приватний конструктор + статичні фабрики).
+3) Усі поля оголосити `final`.
+4) Усі поля оголосити `private`.
+5) Забезпечити ексклюзивний доступ до будь-яких змінних компонентів (захисне копіювання, якщо поле — масив або мутабельний об'єкт).

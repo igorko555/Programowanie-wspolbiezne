@@ -24,7 +24,7 @@ namespace TaskAdvanced
 
         static void Main(string[] args)
         {
-            Console.WriteLine("Zadanie 2: Raportowanie postepu z uzyciem IProgress<(int,int)>\n");
+            Console.WriteLine("Raportowanie postepu z uzyciem IProgress<(int,int)>\n");
 
             var progress = new Progress<(int, int)>();
             progress.ProgressChanged += (sender, data) =>
@@ -36,6 +36,7 @@ namespace TaskAdvanced
             task.Wait();
 
             Console.WriteLine($"\nZadanie zakonczone pomyslnie. Wygenerowano {task.Result.Length} liczb.");
+            Console.ReadKey(true);
         }
     }
 }

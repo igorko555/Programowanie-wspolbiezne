@@ -24,11 +24,11 @@ namespace TaskAdvanced
 
         static void Main(string[] args)
         {
-            Console.WriteLine("Zadanie 4: Alternatywne galazie ContinueWith (OnFaulted vs OnSuccess)\n");
+            Console.WriteLine("Alternatywne galazie ContinueWith (OnFaulted vs OnSuccess)\n");
 
             using (var cts = new CancellationTokenSource())
             {
-                cts.CancelAfter(150);
+                cts.CancelAfter(5000);
 
                 Task<int[]> task = calculateSomethingAsync(50, cts.Token);
 
@@ -65,7 +65,8 @@ namespace TaskAdvanced
                 }
             }
 
-            Console.WriteLine("\nZadanie 4 zakonczone.");
+            Console.WriteLine("\nZadanie zakonczone.");
+            Console.ReadKey(true);
         }
     }
 }

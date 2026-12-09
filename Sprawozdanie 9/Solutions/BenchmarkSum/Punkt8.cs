@@ -27,12 +27,12 @@ namespace BenchmarkSum
         {
             const int size = 5000000;
             int cores = Environment.ProcessorCount;
-            Console.WriteLine($"Zadanie 8: Benchmark z funkcja nieliniowa calculatedValue ({size} liczb, {cores} rdzeni)\n");
+            Console.WriteLine($"Benchmark z funkcja nieliniowa calculatedValue ({size} liczb, {cores} rdzeni)\n");
 
             int[] numbers = GenerateRandomArray(size);
             Stopwatch sw = new Stopwatch();
 
-            // 1. Sekwencyjny foreach
+
             sw.Restart();
             double seqSum = 0;
             foreach (int number in numbers)
@@ -40,9 +40,9 @@ namespace BenchmarkSum
                 seqSum += calculatedValue(number);
             }
             sw.Stop();
-            Console.WriteLine($"1. Sekwencyjny foreach:         Suma = {seqSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms");
+            Console.WriteLine($"Sekwencyjny foreach:         Suma = {seqSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms");
 
-            // 2. Parallel.ForEach z lock
+
             object locker = new object();
             double parallelLockSum = 0;
             sw.Restart();
@@ -55,15 +55,14 @@ namespace BenchmarkSum
                 }
             });
             sw.Stop();
-            Console.WriteLine($"2. Parallel.ForEach (z lock):   Suma = {parallelLockSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms (SPADEK)");
+            Console.WriteLine($"Parallel.ForEach (z lock):   Suma = {parallelLockSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms (SPADEK)");
 
-            // 3. PLINQ AsParallel().Sum()
+
             sw.Restart();
             double plinqSum = numbers.AsParallel().Sum(n => calculatedValue(n));
             sw.Stop();
-            Console.WriteLine($"3. PLINQ AsParallel().Sum():    Suma = {plinqSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms (PRZYSPIESZENIE)");
+            Console.WriteLine($"PLINQ AsParallel().Sum():    Suma = {plinqSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms (PRZYSPIESZENIE)");
 
-            // 4. Partycje Task.Run
             int chunkSize = size / cores;
             Task<double>[] tasks = new Task<double>[cores];
             sw.Restart();
@@ -84,7 +83,8 @@ namespace BenchmarkSum
             double[] partialResults = Task.WhenAll(tasks).Result;
             double tplSum = partialResults.Sum();
             sw.Stop();
-            Console.WriteLine($"4. Partycje Task.Run:           Suma = {tplSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms (NAJSZYBSZE)");
+            Console.WriteLine($"Partycje Task.Run:           Suma = {tplSum:F2} | Czas = {sw.ElapsedMilliseconds,5} ms (NAJSZYBSZE)");
+            Console.ReadKey(true);
         }
     }
 }

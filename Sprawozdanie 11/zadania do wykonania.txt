@@ -1,0 +1,7 @@
+1. Proszę stworzyć niezmienną klasę opisującą figurę geometryczną (np. prostokąt) zawierającą informacje o położeniu figury i jej wymiarach. Klasa powinna umożliwiać wykonywanie następujących operacji: obracania (tylko o wielokrotność 90 stopni), rozciąganie oraz przesuwanie figury. Proszę opracować program testujący użycie stworzonej klasy.
+
+2. Proszę stworzyć program zawierający co najmniej dwa wątki, które będą odczytywać i zapisywać współdzieloną zmienną typu long. Dostęp do zmiennej powinien być zrealizowany wykorzystując:
+a)  modyfikator volatile,
+b)  blok lub bloki synchronizowane,
+c)  metodę lub metody synchronizowane,
+d)  metody wait() oraz notify() klasy Object.

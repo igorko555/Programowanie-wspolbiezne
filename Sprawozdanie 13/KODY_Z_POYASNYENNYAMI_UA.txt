@@ -1,0 +1,546 @@
+================================================================================
+ПОЛІТЕХНІКА СВЕНТОКШИСЬКА (POLITECHNIKA ŚWIĘTOKRZYSKA)
+ФАКУЛЬТЕТ ЕЛЕКТРОТЕХНІКИ, АВТОМАТИКИ ТА ІНФОРМАТИКИ
+КАФЕДРА ІНФОРМАТИЧНИХ СИСТЕМ
+ПРЕДМЕТ: PROGRAMOWANIE WSPÓŁBIEŻNE (JAVA)
+
+ЗВІТ (SPRAWOZDANIE) № 13: СИНХРОНІЗАТОРИ JAVA.UTIL.CONCURRENT
+ГРУПА: 3ID11B | СТУДЕНТИ: Ihor Namachynskyi, Artem Hizhovskyi
+================================================================================
+
+РОЗДІЛ 1. ВИХІДНІ КОДИ ПРОГРАМ З ДЕТАЛЬНИМИ ПОЯСНЕННЯМИ УКРАЇНСЬКОЮ МОВОЮ
+
+--------------------------------------------------------------------------------
+1. ФАЙЛ: Solutions\src\zadanie_a\CountDownLatchDemo.java
+   (Завдання a: CountDownLatch — одноразовий лічильник-засувка)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_13.pdf, розд. 2
+--------------------------------------------------------------------------------
+package zadanie_a;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadLocalRandom;
+
+class MicroserviceModule implements Runnable {
+    private final String name;
+    private final CountDownLatch startGate;
+    private final CountDownLatch readyLatch;
+
+    MicroserviceModule(String name, CountDownLatch startGate, CountDownLatch readyLatch) {
+        this.name = name;
+        this.startGate = startGate;
+        this.readyLatch = readyLatch;
+    }
+
+    @Override
+    public void run() {
+        try {
+            System.out.printf("[Modul %-14s] Oczekuje na sygnal startowy...%n", name);
+            // Всі модулі блокуються на засувці startGate(1), доки координатор не викличе countDown()
+            startGate.await();
+            int initTimeMs = ThreadLocalRandom.current().nextInt(150, 450);
+            Thread.sleep(initTimeMs);
+            System.out.printf("[Modul %-14s] Gotowy po %d ms (pozostalo do startu: %d)%n",
+                    name, initTimeMs, readyLatch.getCount() - 1);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            // Декремент у блоці finally гарантує, що основний потік не зависне вічно на readyLatch.await(),
+            // навіть якщо в одному з модулів станеться виняток чи переривання.
+            readyLatch.countDown();
+        }
+    }
+}
+
+public class CountDownLatchDemo {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Synchronizator CountDownLatch: sekwencja uruchomienia systemu\n");
+
+        List<String> modules = List.of("BazaDanych", "CachePamieci", "SerwerHTTP", "KolejkaZadan");
+        // Дві засувки: startGate(1) — "стартовий пістолет", readyLatch(N) — очікування завершення всіх N модулів.
+        // Важливо: CountDownLatch є ОДНОРАЗОВИМ — після досягнення 0 лічильник не скидається!
+        CountDownLatch startGate = new CountDownLatch(1);
+        CountDownLatch readyLatch = new CountDownLatch(modules.size());
+
+        for (String module : modules) {
+            new Thread(new MicroserviceModule(module, startGate, readyLatch), module).start();
+        }
+
+        Thread.sleep(200);
+        System.out.println("\n[Koordynator] Konfiguracja zaladowana - otwieram bramke startowa (countDown)!\n");
+        startGate.countDown();
+
+        // Очікування обнулення readyLatch (створює відношення happens-before з усіма countDown())
+        readyLatch.await();
+        System.out.println("\n[Koordynator] Wszystkie " + modules.size() + " moduly uruchomione. System gotowy do pracy.");
+    }
+}
+
+--------------------------------------------------------------------------------
+2. ФАЙЛ: Solutions\src\zadanie_b\CyclicBarrierDemo.java
+   (Завдання b: CyclicBarrier — багаторазова циклічна бар'єра з фінальною дією)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_13.pdf, розд. 3
+--------------------------------------------------------------------------------
+package zadanie_b;
+
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ThreadLocalRandom;
+
+class WorkerNode implements Runnable {
+    private final int workerId;
+    private final int phases;
+    private final int[] phaseResults;
+    private final CyclicBarrier barrier;
+
+    WorkerNode(int workerId, int phases, int[] phaseResults, CyclicBarrier barrier) {
+        this.workerId = workerId;
+        this.phases = phases;
+        this.phaseResults = phaseResults;
+        this.barrier = barrier;
+    }
+
+    @Override
+    public void run() {
+        try {
+            for (int phase = 1; phase <= phases; phase++) {
+                int workMs = ThreadLocalRandom.current().nextInt(100, 350);
+                Thread.sleep(workMs);
+                int partialValue = phase * 10 + workerId;
+                // Кожен потік пише строго у власний індекс масиву phaseResults[workerId] -> без перегонів
+                phaseResults[workerId] = partialValue;
+                System.out.printf("[Watek-%d | Faza %d] Obliczona wartosc czastkowa=%d (czas=%d ms) -> czeka na barierze%n",
+                        workerId + 1, phase, partialValue, workMs);
+                // Потік чекає на бар'єрі, доки всі WORKER_COUNT потоків не дійдуть до цієї точки.
+                // Останній потік перед відпусканням усіх виконує barrierAction, а лічильник бар'єри скидається
+                // автоматично для наступної фази (циклічність).
+                barrier.await();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (BrokenBarrierException e) {
+            System.err.println("[Watek-" + (workerId + 1) + "] Bariera przerwana.");
+        }
+    }
+}
+
+public class CyclicBarrierDemo {
+
+    private static final int WORKER_COUNT = 4;
+    private static final int PHASES = 3;
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Synchronizator CyclicBarrier: wieloetapowe obliczenia cykliczne\n");
+
+        int[] phaseResults = new int[WORKER_COUNT];
+        int[] phaseCounter = { 1 };
+
+        // Другий аргумент конструктора — barrierAction (Runnable): виконується один раз за фазу
+        // останнім прибулим потоком ДО того, як усі потоки розблокуються для наступної фази.
+        CyclicBarrier barrier = new CyclicBarrier(WORKER_COUNT, () -> {
+            int sum = 0;
+            for (int val : phaseResults) {
+                sum += val;
+            }
+            System.out.printf("--- [Akcja Bariery | Faza %d zakonczona] Suma wynikow czastkowych = %d ---%n%n",
+                    phaseCounter[0]++, sum);
+        });
+
+        Thread[] workers = new Thread[WORKER_COUNT];
+        for (int i = 0; i < WORKER_COUNT; i++) {
+            workers[i] = new Thread(new WorkerNode(i, PHASES, phaseResults, barrier), "Worker-" + (i + 1));
+            workers[i].start();
+        }
+
+        for (Thread worker : workers) {
+            worker.join();
+        }
+
+        System.out.println("Wszystkie " + PHASES + " fazy obliczen zakonczone pomyslnie.");
+    }
+}
+
+--------------------------------------------------------------------------------
+3. ФАЙЛ: Solutions\src\zadanie_c\PhaserDemo.java
+   (Завдання c: Phaser — гнучка багатофазова бар'єра з динамічною кількістю учасників)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_13.pdf, розд. 4
+--------------------------------------------------------------------------------
+package zadanie_c;
+
+import java.util.concurrent.Phaser;
+import java.util.concurrent.ThreadLocalRandom;
+
+class PipelineTask implements Runnable {
+    private final String name;
+    private final Phaser phaser;
+    private final int phasesToRun;
+
+    PipelineTask(String name, Phaser phaser, int phasesToRun) {
+        this.name = name;
+        this.phaser = phaser;
+        this.phasesToRun = phasesToRun;
+        // Динамічна реєстрація учасника в Phaser (збільшує registeredParties на 1)
+        this.phaser.register();
+    }
+
+    @Override
+    public void run() {
+        try {
+            for (int step = 0; step < phasesToRun; step++) {
+                int currentPhase = phaser.getPhase();
+                Thread.sleep(ThreadLocalRandom.current().nextInt(100, 300));
+                System.out.printf("[%-12s | Faza %d] Zakonczyl swoja czesc pracy (zarejestrowanych: %d)%n",
+                        name, currentPhase, phaser.getRegisteredParties());
+
+                if (step == phasesToRun - 1) {
+                    // На останній для себе фазі задача повідомляє про прибуття і одразу виходить із Phaser,
+                    // зменшуючи registeredParties, щоб не блокувати решту потоків у наступних фазах!
+                    System.out.printf("[%-12s | Faza %d] Wyrejestrowuje sie z Phasera (arriveAndDeregister)%n",
+                            name, currentPhase);
+                    phaser.arriveAndDeregister();
+                } else {
+                    // Звичайне прибуття й очікування переходу на наступну фазу (аналог barrier.await())
+                    phaser.arriveAndAwaitAdvance();
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            phaser.arriveAndDeregister();
+        }
+    }
+}
+
+public class PhaserDemo {
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Synchronizator Phaser: dynamiczna rejestracja i fazy potoku\n");
+
+        // Початково реєструємо 1 учасника (головний потік-координатор), щоб фаза не завершилась завчасно,
+        // доки створюються дочірні потоки. Перевизначення onAdvance дозволяє реагувати на зміну фази.
+        Phaser phaser = new Phaser(1) {
+            @Override
+            protected boolean onAdvance(int phase, int registeredParties) {
+                System.out.printf("--- [Phaser onAdvance] Faza %d zakonczona (aktywni uczestnicy: %d) ---%n%n",
+                        phase, registeredParties);
+                // Повернення true переводить Phaser у стан Termination (за замовчуванням при registeredParties == 0)
+                return registeredParties == 0;
+            }
+        };
+
+        Thread t1 = new Thread(new PipelineTask("Kompilator", phaser, 1));
+        Thread t2 = new Thread(new PipelineTask("TestyJedn", phaser, 3));
+        Thread t3 = new Thread(new PipelineTask("AnalizaKodu", phaser, 3));
+
+        t1.start();
+        t2.start();
+        t3.start();
+
+        // Координатор чекає завершення фази 0 (після неї Kompilator виреєструється)
+        phaser.arriveAndAwaitAdvance();
+
+        // Демонстрація головної переваги Phaser над CyclicBarrier: під час роботи додаємо нового учасника!
+        System.out.println("[Koordynator] Dolaczam dynamicznie nowe zadanie: AudytBezpiecz do fazy 1 i 2");
+        Thread t4 = new Thread(new PipelineTask("AudytBezp", phaser, 2));
+        t4.start();
+
+        phaser.arriveAndAwaitAdvance();
+        phaser.arriveAndAwaitAdvance();
+
+        // Координатор виходить останнім, що обнуляє registeredParties і завершує Phaser (isTerminated() == true)
+        System.out.println("[Koordynator] Koordynator opuszcza Phaser (arriveAndDeregister)");
+        phaser.arriveAndDeregister();
+
+        t1.join();
+        t2.join();
+        t3.join();
+        t4.join();
+
+        System.out.println("Phaser zakonczyl prace. isTerminated=" + phaser.isTerminated());
+    }
+}
+
+--------------------------------------------------------------------------------
+4. ФАЙЛ: Solutions\src\zadanie_d\ExchangerDemo.java
+   (Завдання d: Exchanger — двосторонній обмін об'єктами між двома потоками)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_13.pdf, розд. 5
+--------------------------------------------------------------------------------
+package zadanie_d;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Exchanger;
+
+public class ExchangerDemo {
+
+    private static final int ROUNDS = 4;
+    private static final int BUFFER_SIZE = 3;
+
+    static class Producer implements Runnable {
+        private final Exchanger<List<Integer>> exchanger;
+        private List<Integer> buffer;
+
+        Producer(Exchanger<List<Integer>> exchanger, List<Integer> initialBuffer) {
+            this.exchanger = exchanger;
+            this.buffer = initialBuffer;
+        }
+
+        @Override
+        public void run() {
+            try {
+                int counter = 1;
+                for (int round = 1; round <= ROUNDS; round++) {
+                    for (int i = 0; i < BUFFER_SIZE; i++) {
+                        buffer.add(counter++);
+                    }
+                    Thread.sleep(150);
+                    System.out.printf("[Producent | Runda %d] Napelniono bufor %s -> wymiana...%n",
+                            round, buffer);
+                    // Точка зустрічі (rendezvous): виробник віддає заповнений буфер і блокується,
+                    // доки споживач також не викличе exchange(...), повертаючи порожній буфер.
+                    buffer = exchanger.exchange(buffer);
+                    System.out.printf("[Producent | Runda %d] Otrzymano pusty bufor %s%n",
+                            round, buffer);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    static class Consumer implements Runnable {
+        private final Exchanger<List<Integer>> exchanger;
+        private List<Integer> buffer;
+
+        Consumer(Exchanger<List<Integer>> exchanger, List<Integer> initialBuffer) {
+            this.exchanger = exchanger;
+            this.buffer = initialBuffer;
+        }
+
+        @Override
+        public void run() {
+            try {
+                for (int round = 1; round <= ROUNDS; round++) {
+                    // Споживач віддає свій порожній буфер і отримує заповнений від виробника
+                    buffer = exchanger.exchange(buffer);
+                    int sum = 0;
+                    for (int item : buffer) {
+                        sum += item;
+                    }
+                    Thread.sleep(200);
+                    System.out.printf("[Konsument | Runda %d] Przetworzono bufor %s (suma=%d), czyszczenie%n",
+                            round, buffer, sum);
+                    // Очищує буфер для повторного перевикористання (double-buffering без зайвих алокацій)
+                    buffer.clear();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Synchronizator Exchanger: wymiana pelnego i pustego bufora danych\n");
+
+        Exchanger<List<Integer>> exchanger = new Exchanger<>();
+        Thread producer = new Thread(new Producer(exchanger, new ArrayList<>()), "Producent");
+        Thread consumer = new Thread(new Consumer(exchanger, new ArrayList<>()), "Konsument");
+
+        producer.start();
+        consumer.start();
+
+        producer.join();
+        consumer.join();
+
+        System.out.println("\nWszystkie " + ROUNDS + " rundy wymiany buforow zakonczone.");
+    }
+}
+
+--------------------------------------------------------------------------------
+5. ФАЙЛ: Solutions\src\zadanie_e\SemaphoreDemo.java
+   (Завдання e: Semaphore — обмеження доступу до пулу ресурсів за ліцензіями)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_13.pdf, розд. 6 (Semaphore, TestCarRental)
+--------------------------------------------------------------------------------
+package zadanie_e;
+
+import java.util.ArrayDeque;
+import java.util.Queue;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadLocalRandom;
+
+class ConnectionPool {
+    // Справедливий семафор (fair=true): потоки отримують дозволи в порядку FIFO черги очікування
+    private final Semaphore permits;
+    private final Queue<String> connections = new ArrayDeque<>();
+
+    ConnectionPool(int poolSize) {
+        this.permits = new Semaphore(poolSize, true);
+        for (int i = 1; i <= poolSize; i++) {
+            connections.add("DB-Conn-" + i);
+        }
+    }
+
+    public String acquireConnection(String clientName) throws InterruptedException {
+        // Зменшує лічильник дозволів на 1; якщо 0 — потік переходить у WAITING
+        permits.acquire();
+        // Семафор контролює ЛИШЕ кількість одночасних клієнтів (до 3), але не захищає саму структуру Queue!
+        // Тому діставати/класти з'єднання в чергу потрібно під synchronized.
+        synchronized (this) {
+            String conn = connections.poll();
+            System.out.printf("[%-9s] Pobral %s | wolne pozwolenia: %d%n",
+                    clientName, conn, permits.availablePermits());
+            return conn;
+        }
+    }
+
+    public void releaseConnection(String clientName, String conn) {
+        if (conn == null) {
+            return;
+        }
+        synchronized (this) {
+            connections.offer(conn);
+        }
+        // Повертає дозвіл у семафор (завжди викликається у finally!)
+        permits.release();
+        System.out.printf("[%-9s] Zwolnil %s | wolne pozwolenia: %d%n",
+                clientName, conn, permits.availablePermits());
+    }
+}
+
+public class SemaphoreDemo {
+
+    private static final int POOL_SIZE = 3;
+    private static final int CLIENT_COUNT = 6;
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Synchronizator Semaphore: pula " + POOL_SIZE + " polaczen dla " + CLIENT_COUNT + " klientow\n");
+
+        ConnectionPool pool = new ConnectionPool(POOL_SIZE);
+        Thread[] clients = new Thread[CLIENT_COUNT];
+
+        for (int i = 0; i < CLIENT_COUNT; i++) {
+            final String clientName = "Klient-" + (i + 1);
+            clients[i] = new Thread(() -> {
+                String conn = null;
+                try {
+                    conn = pool.acquireConnection(clientName);
+                    int workTime = ThreadLocalRandom.current().nextInt(200, 450);
+                    Thread.sleep(workTime);
+                    System.out.printf("[%-9s] Wykonal zapytanie na %s w %d ms%n", clientName, conn, workTime);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    pool.releaseConnection(clientName, conn);
+                }
+            }, clientName);
+            clients[i].start();
+        }
+
+        for (Thread client : clients) {
+            client.join();
+        }
+
+        System.out.println("\nWszyscy klienci obsluzeni.");
+    }
+}
+
+--------------------------------------------------------------------------------
+6. ФАЙЛ: Solutions\src\zadanie_f\SynchronousQueueDemo.java
+   (Завдання f: SynchronousQueue — пряме одностороннє передавання без буфера)
+   ТЕОРЕТИЧНА ПРИВ'ЯЗКА: PW_LAB_13.pdf, розд. 7 (Relay)
+--------------------------------------------------------------------------------
+package zadanie_f;
+
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadLocalRandom;
+
+public class SynchronousQueueDemo {
+
+    private static final int ORDER_COUNT = 6;
+    private static final String STOP_SIGNAL = "STOP";
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("Synchronizator SynchronousQueue: bezposrednie przekazywanie zlecen\n");
+
+        // SynchronousQueue НЕ має внутрішньої ємності (size() завжди дорівнює 0).
+        // put() блокується, доки інший потік не викличе take(), і навпаки (рандеву з односторонньою передачею).
+        // Прапор fair=true забезпечує справедливу чергу FIFO для очікуючих кур'єрів.
+        SynchronousQueue<String> handoffQueue = new SynchronousQueue<>(true);
+
+        Thread dispatcher = new Thread(() -> {
+            try {
+                for (int i = 1; i <= ORDER_COUNT; i++) {
+                    String order = "Zlecenie-#" + i;
+                    System.out.printf("[Dyspozytor] Czeka na odbior %s (rozmiar kolejki=%d)...%n",
+                            order, handoffQueue.size());
+                    handoffQueue.put(order);
+                    System.out.printf("[Dyspozytor] Przekazano %s bezposrednio kurierowi%n", order);
+                    Thread.sleep(80);
+                }
+                // По одному сигналу завершення для кожного з 2 потоків-кур'єрів
+                handoffQueue.put(STOP_SIGNAL);
+                handoffQueue.put(STOP_SIGNAL);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "Dyspozytor");
+
+        Runnable courierTask = () -> {
+            String courierName = Thread.currentThread().getName();
+            try {
+                while (true) {
+                    String order = handoffQueue.take();
+                    if (STOP_SIGNAL.equals(order)) {
+                        System.out.printf("[%s] Odebral sygnal zakonczenia pracy%n", courierName);
+                        break;
+                    }
+                    int deliveryMs = ThreadLocalRandom.current().nextInt(150, 350);
+                    System.out.printf("[%s] Odebral %s -> realizacja (%d ms)%n",
+                            courierName, order, deliveryMs);
+                    Thread.sleep(deliveryMs);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        Thread courier1 = new Thread(courierTask, "Kurier-1");
+        Thread courier2 = new Thread(courierTask, "Kurier-2");
+
+        dispatcher.start();
+        courier1.start();
+        courier2.start();
+
+        dispatcher.join();
+        courier1.join();
+        courier2.join();
+
+        System.out.println("\nWszystkie zlecenia zrealizowane. Rozmiar SynchronousQueue = " + handoffQueue.size());
+    }
+}
+
+================================================================================
+РОЗДІЛ 2. ШПАРГАЛКА ДЛЯ УСНОГО ЗАХИСТУ ПЕРЕД ВИКЛАДАЧЕМ
+================================================================================
+
+1. Чим відрізняються CountDownLatch, CyclicBarrier та Phaser?
+ВІДПОВІДЬ:
+- `CountDownLatch`: ОДНОРАЗОВИЙ. Потоки чекають у `await()`, доки лічильник не впаде до 0 через `countDown()`.
+  Зазвичай одні потоки чекають, інші декрементують (не можна перезапустити).
+- `CyclicBarrier`: БАГАТОРАЗОВА (циклічна). Усі N потоків одночасно викликають `await()` і блокуються, доки не
+  прибуде останній; після цього може виконатися `barrierAction`, і бар'єра автоматично скидається для нової фази.
+- `Phaser`: поєднує можливості обох і дозволяє ДИНАМІЧНО змінювати кількість учасників під час виконання через
+  `register()`, `bulkRegister()` та `arriveAndDeregister()`, а також відстежувати номери фаз (`getPhase()`).
+
+2. У чому принципова різниця між Exchanger та SynchronousQueue?
+ВІДПОВІДЬ:
+- Обидва синхронізатори реалізують точку зустрічі (rendezvous) двох потоків.
+- `Exchanger<V>` виконує ДВОСТОРОННІЙ обмін: кожен із двох потоків передає свій об'єкт і отримує взамін об'єкт партнера.
+- `SynchronousQueue<E>` передає дані ЛИШЕ В ОДНОМУ НАПРЯМКУ (від виробника `put()` до споживача `take()`), маючи
+  нульову буферну ємність (`size() == 0`).
+
+3. Чому в `SemaphoreDemo` ми все одно використали `synchronized` при доступі до черги `connections`?
+ВІДПОВІДЬ:
+- `Semaphore` лише гарантує, що не більше `POOL_SIZE` (3) потоків одночасно пройдуть далі. Але всі 3 дозволені потоки
+  можуть одночасно звернутися до `ArrayDeque`, яка НЕ є потокобезпечною — тому вилучення та повернення об'єкта
+  обов'язково має бути захищене монітором `synchronized` (або замінене на `ConcurrentLinkedQueue`).

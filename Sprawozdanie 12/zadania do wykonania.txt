@@ -1,0 +1,11 @@
+1. Proszę stworzyć aplikacje składające się z kilku wątków zapisujących i odczytujący dane przechowywane w zbiorach:
+
+a) HashSet z własną synchronizacją wykorzystującą metody lub bloki synchronizowane,
+
+b) Collections.synchronizedSet(new HashSet()),
+
+c) ConcurrentSkipListSet,
+
+d) CopyOnWriteArraySet.
+
+2. Proszę stworzyć aplikację symulującą działanie konserwatora budynku. W budynku mieszka kilka osób, modelowanych jako wątki. Każda z nich co jakiś czas sprawdza stan swojego mieszkania (np. co 10 sekund) i wykrywa awarię z podanym prawdopodobieństwem (np. 0.1). Konserwator modelowany jest także jako wątek. Do komunikacji pomiędzy mieszkańcami, a konserwatorem należy zastosować klasę implementującą kolejkę blokującą BlockingQueue. Każdy z mieszkańców, który zauważy awarię zgłasza ją, czyli dodaje ją do kolejki blokującej. Konserwator pobiera opis awarii z kolejki i naprawia ją. Każda naprawa zajmuje czas (np. losowo wybrany od 1 do 5 sekund). Jeżeli nie ma zgłoszeń awarii konserwator czeka. Należy przetestować działanie aplikacji dla różnych wartości: liczby osób, odstępu pomiędzy sprawdzeniami czy wystąpiła awaria, prawdopodobieństwa awarii oraz zakresu czasu naprawy.

@@ -24,12 +24,13 @@ namespace TaskAdvanced
 
         static void Main(string[] args)
         {
-            Console.WriteLine("Zadanie 1: Podstawowa metoda calculateSomethingAsync\n");
+            Console.WriteLine("Podstawowa metoda calculateSomethingAsync\n");
 
             Task<int[]> task = calculateSomethingAsync(10);
             task.Wait();
 
             Console.WriteLine($"\nObliczenia zakonczone. Liczba wygenerowanych elementow: {task.Result.Length}");
+            Console.ReadKey(true);
         }
     }
 }

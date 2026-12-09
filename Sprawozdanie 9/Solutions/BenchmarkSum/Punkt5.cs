@@ -19,7 +19,7 @@ namespace BenchmarkSum
         static void Main(string[] args)
         {
             const int size = 10000000;
-            Console.WriteLine($"Zadanie 5: Sumowanie jednowatkowe tablicy {size} liczb\n");
+            Console.WriteLine($"Sumowanie jednowatkowe tablicy {size} liczb\n");
 
             Stopwatch sw = Stopwatch.StartNew();
             int[] numbers = GenerateRandomArray(size);
@@ -35,6 +35,7 @@ namespace BenchmarkSum
             sw.Stop();
 
             Console.WriteLine($"Sekwencyjny foreach | Suma: {sum} | Czas: {sw.ElapsedMilliseconds} ms");
+            Console.ReadKey(true);
         }
     }
 }

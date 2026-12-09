@@ -22,7 +22,7 @@ namespace BenchmarkSum
         {
             const int size = 10000000;
             int cores = Environment.ProcessorCount;
-            Console.WriteLine($"Zadanie 7: Sumowanie partycjami Task na {cores} rdzeniach ({size} liczb)\n");
+            Console.WriteLine($"Sumowanie partycjami Task na {cores} rdzeniach ({size} liczb)\n");
 
             int[] numbers = GenerateRandomArray(size);
             int chunkSize = size / cores;
@@ -49,6 +49,7 @@ namespace BenchmarkSum
             sw.Stop();
 
             Console.WriteLine($"Partycje Task.Run | Suma = {sum:F0} | Czas = {sw.ElapsedMilliseconds} ms");
+            Console.ReadKey(true);
         }
     }
 }
