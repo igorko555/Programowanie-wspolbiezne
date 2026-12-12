@@ -1,9 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Zadanie 1b - CollectionsSynchronizedSet" type="Application" factoryName="Application">
-    <option name="MAIN_CLASS_NAME" value="zadanie1b.CollectionsSynchronizedSetDemo" />
-    <module name="Lab12_Solutions" />
-    <method v="2">
-      <option name="Make" enabled="true" />
-    </method>
-  </configuration>
-</component>

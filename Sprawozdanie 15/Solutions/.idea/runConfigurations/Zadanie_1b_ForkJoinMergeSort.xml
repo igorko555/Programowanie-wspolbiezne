@@ -1,7 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Zadanie 1b - ForkJoinMergeSort" type="Application" factoryName="Application">
-    <option name="MAIN_CLASS_NAME" value="zadanie1b.ForkJoinMergeSortDemo" />
-    <module name="Lab15_Solutions" />
-    <method v="2"><option name="Make" enabled="true" /></method>
-  </configuration>
-</component>

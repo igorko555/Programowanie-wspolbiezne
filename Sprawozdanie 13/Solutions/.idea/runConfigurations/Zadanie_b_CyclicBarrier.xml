@@ -1,7 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Zadanie b - CyclicBarrier" type="Application" factoryName="Application">
-    <option name="MAIN_CLASS_NAME" value="zadanie_b.CyclicBarrierDemo" />
-    <module name="Lab13_Solutions" />
-    <method v="2"><option name="Make" enabled="true" /></method>
-  </configuration>
-</component>

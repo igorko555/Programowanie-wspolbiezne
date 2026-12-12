@@ -13,630 +13,245 @@
 ---
 
 ## 1. Cel ćwiczenia
-Celem laboratorium było zbadanie mechanizmów bezpiecznego dostępu wielowątkowego do zbiorów danych w języku Java (własna synchronizacja zbioru HashSet, opakowanie Collections.synchronizedSet, zbiór bezblokadowy ConcurrentSkipListSet oraz zbiór kopiowany przy zapisie CopyOnWriteArraySet) oraz implementacja wielowątkowej symulacji konserwatora budynku z wykorzystaniem kolejki blokującej BlockingQueue dla różnych parametrów pracy systemu.
+Celem laboratorium było zbadanie mechanizmów bezpiecznego dostępu wielowątkowego do zbiorów danych (HashSet z własną synchronizacją, Collections.synchronizedSet, ConcurrentSkipListSet oraz CopyOnWriteArraySet) oraz stworzenie symulacji konserwatora budynku z kolejką blokującą BlockingQueue dla różnych parametrów.
 
 ---
 
 ## 2. Przebieg ćwiczenia
 
-### 1. Wielowątkowy dostęp do HashSet z własną synchronizacją
-W podpunkcie 1a zaimplementowano klasę opakowującą SynchronizedIntegerSet zabezpieczającą dostęp do zbioru HashSet poprzez metody oznaczone modyfikatorem synchronized. Aby uniknąć błędów współbieżnej iteracji, zastosowano metodę snapshot(), tworzącą bezpieczną kopię danych wewnątrz sekcji krytycznej.
+### 1. Wielowątkowy zapis i odczyt danych w zbiorach
+W pierwszym zadaniu utworzono program Zadanie1 porównujący cztery sposoby bezpiecznego dostępu wielowątkowego do zbioru liczb całkowitych przez dwa wątki zapisujące i dwa czytające: klasę opakowującą SyncHashSetWrapper z metodami synchronized, dekorator Collections.synchronizedSet wymagający ręcznego bloku synchronized podczas iteracji, posortowany zbiór ConcurrentSkipListSet oraz zbiór CopyOnWriteArraySet tworzący kopię tablicy przy zapisie.
 
-Program SynchronizedHashSetDemo uruchomił równolegle dwa wątki zapisujące łącznie 4000 unikalnych elementów oraz dwa wątki czytające. Po zakończeniu pracy wątków potwierdzono zgodność liczby elementów oraz sumy kontrolnej równej 8 002 000.
+Wszystkie cztery warianty zakończyły się bez wyjątku ConcurrentModificationException, uzyskując oczekiwaną liczbę 1000 unikalnych elementów oraz sumę kontrolną równą 500 500.
 
-*Rysunek 1. Wynik działania programu z własną synchronizacją zbioru HashSet.*
+*Rysunek 1. Wyniki wielowątkowego zapisu i odczytu dla czterech rodzajów zbiorów.*
 
-### 2. Zbiór synchronizowany Collections.synchronizedSet
-W podpunkcie 1b utworzono aplikację CollectionsSynchronizedSetDemo wykorzystującą dekorator Collections.synchronizedSet(new HashSet<>()). Ponieważ sama iteracja po kolekcji synchronizowanej nie jest automatycznie zabezpieczona, wszystkie pętle przeglądające zbiór w wątkach czytających objęto jawnymi blokami synchronized (sharedSet).
+### 2. Symulacja konserwatora budynku z wykorzystaniem BlockingQueue
+W drugim zadaniu zaimplementowano aplikację Zadanie2, w której wątki mieszkańców (Resident) okresowo sprawdzają mieszkania i zgłaszają wykryte awarie do kolejki blokującej LinkedBlockingQueue, natomiast wątek konserwatora (Maintainer) pobiera je za pomocą metody take() i usuwa usterki w losowym czasie.
 
-Przeprowadzony eksperyment wielowątkowy zakończył się poprawnym odczytem wszystkich 4000 elementów bez wystąpienia wyjątku ConcurrentModificationException.
+Gdy kolejka jest pusta, konserwator automatycznie oczekuje na nowe zgłoszenie. Przetestowano trzy zestawy parametrów różniące się liczbą osób (3, 5, 7), odstępem pomiędzy kontrolami (300 ms, 220 ms, 150 ms), prawdopodobieństwem awarii (0.30, 0.55, 0.80) oraz zakresem czasu naprawy.
 
-*Rysunek 2. Test kolekcji Collections.synchronizedSet z ręczną synchronizacją iteracji.*
-
-### 3. Zbiór posortowany ConcurrentSkipListSet
-W podpunkcie 1c zastosowano bezpieczną wątkowo kolekcję ConcurrentSkipListSet opartą na strukturze listy z przeskokami. Zbiór utrzymuje elementy w porządku rosnącym pomimo zapisu wartości w kolejności malejącej oraz udostępnia iteratory słabo spójne, niewymagające dodatkowych blokad po stronie klienta.
-
-Wątki czytające wykonywały ciągłą iterację bez blokowania pisarzy, a końcowa weryfikacja potwierdziła prawidłowy zakres elementów od 1 do 4000 oraz oczekiwaną sumę kontrolną.
-
-*Rysunek 3. Praca wielowątkowa na zbiorze ConcurrentSkipListSet.*
-
-### 4. Zbiór kopiowany przy zapisie CopyOnWriteArraySet
-W podpunkcie 1d zrealizowano program CopyOnWriteArraySetDemo z użyciem klasy CopyOnWriteArraySet, w której każda operacja modyfikująca tworzy nową kopię wewnętrznej tablicy. Dzięki temu wątki czytające iterują po niezmiennej migawce danych bez rywalizacji o blokady.
-
-Test potwierdził pełną spójność danych przy jednoczesnej pracy dwóch wątków zapisujących 800 liczb oraz trzech wątków czytających.
-
-*Rysunek 4. Wielowątkowe odczyty i zapisy na zbiorze CopyOnWriteArraySet.*
-
-### 5. Symulacja konserwatora budynku z wykorzystaniem BlockingQueue
-W drugim zadaniu opracowano program MaintenanceSimulationDemo modelujący mieszkańców zgłaszających awarie oraz konserwatora pobierającego zgłoszenia z ograniczonej kolejki blokującej LinkedBlockingQueue. Gdy kolejka jest pusta, konserwator zostaje automatycznie wstrzymany w metodzie take(), a po zapełnieniu bufora mieszkańcy oczekują w metodzie put().
-
-Przetestowano trzy warianty obciążenia różniące się liczbą mieszkańców (3, 5, 7), odstępem pomiędzy kontrolami (300 ms, 220 ms, 150 ms), prawdopodobieństwem awarii (0.25, 0.50, 0.75), czasem naprawy oraz pojemnością kolejki (10 i 4). Wszystkie zgłoszenia zostały obsłużone przed zamknięciem symulacji za pomocą obiektu kończącego SHUTDOWN_PILL.
-
-*Rysunek 5. Wyniki testów symulacji konserwatora budynku dla trzech zestawów parametrów.*
+*Rysunek 2. Przebieg trzech testów symulacji konserwatora budynku dla różnych parametrów.*
 
 ---
 
 ## 3. Kody źródłowe
 
-### 1. zadanie1a - SynchronizedHashSetDemo.java
+### 1. zadanie1 - Zadanie1.java
 ```java
-package zadanie1a;
+package zadanie1;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
-class SynchronizedIntegerSet {
-    private final Set<Integer> storage = new HashSet<>();
-
-    public synchronized boolean add(Integer value) {
-        return storage.add(value);
-    }
-
-    public synchronized boolean contains(Integer value) {
-        return storage.contains(value);
-    }
-
-    public synchronized int size() {
-        return storage.size();
-    }
-
-    public synchronized long sumElements() {
-        long sum = 0L;
-        for (Integer value : storage) {
-            sum += value;
-        }
-        return sum;
-    }
-
-    public synchronized List<Integer> snapshot() {
-        return new ArrayList<>(storage);
-    }
-}
-
-public class SynchronizedHashSetDemo {
-
-    private static final int WRITER_COUNT = 2;
-    private static final int READER_COUNT = 2;
-    private static final int ITEMS_PER_WRITER = 2000;
-
-    public static void main(String[] args) throws InterruptedException {
-        System.out.println("Wspolbiezny dostep do HashSet z wlasna synchronizacja (synchronized)\n");
-
-        SynchronizedIntegerSet sharedSet = new SynchronizedIntegerSet();
-        long startNs = System.nanoTime();
-
-        List<Thread> writers = new ArrayList<>();
-        for (int w = 0; w < WRITER_COUNT; w++) {
-            final int writerId = w;
-            Thread writer = new Thread(() -> {
-                int start = writerId * ITEMS_PER_WRITER + 1;
-                int end = start + ITEMS_PER_WRITER;
-                for (int i = start; i < end; i++) {
-                    sharedSet.add(i);
-                }
-                System.out.printf("[Pisarz-%d] zakonczyl zapis zakresu [%d..%d]%n",
-                        writerId + 1, start, end - 1);
-            }, "Pisarz-" + (w + 1));
-            writers.add(writer);
-            writer.start();
-        }
-
-        List<Thread> readers = new ArrayList<>();
-        int[] readerFoundCounts = new int[READER_COUNT];
-        for (int r = 0; r < READER_COUNT; r++) {
-            final int readerIdx = r;
-            Thread reader = new Thread(() -> {
-                int hits = 0;
-                for (int step = 0; step < 300; step++) {
-                    List<Integer> copy = sharedSet.snapshot();
-                    for (Integer val : copy) {
-                        if (val % 1000 == 0 && sharedSet.contains(val)) {
-                            hits++;
-                        }
-                    }
-                    try {
-                        Thread.sleep(1);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-                readerFoundCounts[readerIdx] = hits;
-                System.out.printf("[Czytelnik-%d] zakonczyl odczyty (trafienia kontrolne: %d, ostatni rozmiar: %d)%n",
-                        readerIdx + 1, hits, sharedSet.size());
-            }, "Czytelnik-" + (r + 1));
-            readers.add(reader);
-            reader.start();
-        }
-
-        for (Thread writer : writers) {
-            writer.join();
-        }
-        for (Thread reader : readers) {
-            reader.join();
-        }
-
-        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
-        int expectedSize = WRITER_COUNT * ITEMS_PER_WRITER;
-        long expectedSum = (long) expectedSize * (expectedSize + 1) / 2L;
-
-        System.out.println("\nPodsumowanie (HashSet + metody synchronized):");
-        System.out.println("Oczekiwany rozmiar zbioru: " + expectedSize + " | Rzeczywisty: " + sharedSet.size());
-        System.out.println("Oczekiwana suma elementow: " + expectedSum + " | Rzeczywista: " + sharedSet.sumElements());
-        System.out.println("Czas wykonania:            " + elapsedMs + " ms");
-    }
-}
-```
-
-### 2. zadanie1b - CollectionsSynchronizedSetDemo.java
-```java
-package zadanie1b;
-
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
-
-public class CollectionsSynchronizedSetDemo {
-
-    private static final int WRITER_COUNT = 2;
-    private static final int READER_COUNT = 2;
-    private static final int ITEMS_PER_WRITER = 2000;
-
-    public static void main(String[] args) throws InterruptedException {
-        System.out.println("Wspolbiezny dostep do Collections.synchronizedSet(new HashSet<>())\n");
-
-        Set<Integer> sharedSet = Collections.synchronizedSet(new HashSet<>());
-        long startNs = System.nanoTime();
-
-        List<Thread> writers = new ArrayList<>();
-        for (int w = 0; w < WRITER_COUNT; w++) {
-            final int writerId = w;
-            Thread writer = new Thread(() -> {
-                int start = writerId * ITEMS_PER_WRITER + 1;
-                int end = start + ITEMS_PER_WRITER;
-                for (int i = start; i < end; i++) {
-                    sharedSet.add(i);
-                }
-                System.out.printf("[Pisarz-%d] zakonczyl zapis zakresu [%d..%d]%n",
-                        writerId + 1, start, end - 1);
-            }, "Pisarz-" + (w + 1));
-            writers.add(writer);
-            writer.start();
-        }
-
-        List<Thread> readers = new ArrayList<>();
-        for (int r = 0; r < READER_COUNT; r++) {
-            final int readerId = r + 1;
-            Thread reader = new Thread(() -> {
-                int iterationsWithElements = 0;
-                for (int step = 0; step < 300; step++) {
-                    int countSnapshot;
-                    synchronized (sharedSet) {
-                        countSnapshot = 0;
-                        for (Integer value : sharedSet) {
-                            if (value > 0) {
-                                countSnapshot++;
-                            }
-                        }
-                    }
-                    if (countSnapshot > 0) {
-                        iterationsWithElements++;
-                    }
-                    try {
-                        Thread.sleep(1);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-                System.out.printf("[Czytelnik-%d] bezpieczna iteracja z recznym synchronized (kroki niepuste: %d)%n",
-                        readerId, iterationsWithElements);
-            }, "Czytelnik-" + readerId);
-            readers.add(reader);
-            reader.start();
-        }
-
-        for (Thread writer : writers) {
-            writer.join();
-        }
-        for (Thread reader : readers) {
-            reader.join();
-        }
-
-        long actualSum = 0L;
-        int actualSize;
-        synchronized (sharedSet) {
-            actualSize = sharedSet.size();
-            for (Integer value : sharedSet) {
-                actualSum += value;
-            }
-        }
-
-        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
-        int expectedSize = WRITER_COUNT * ITEMS_PER_WRITER;
-        long expectedSum = (long) expectedSize * (expectedSize + 1) / 2L;
-
-        System.out.println("\nPodsumowanie (Collections.synchronizedSet):");
-        System.out.println("Oczekiwany rozmiar zbioru: " + expectedSize + " | Rzeczywisty: " + actualSize);
-        System.out.println("Oczekiwana suma elementow: " + expectedSum + " | Rzeczywista: " + actualSum);
-        System.out.println("Czas wykonania:            " + elapsedMs + " ms");
-    }
-}
-```
-
-### 3. zadanie1c - ConcurrentSkipListSetDemo.java
-```java
-package zadanie1c;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.NavigableSet;
 import java.util.concurrent.ConcurrentSkipListSet;
-
-public class ConcurrentSkipListSetDemo {
-
-    private static final int WRITER_COUNT = 2;
-    private static final int READER_COUNT = 2;
-    private static final int ITEMS_PER_WRITER = 2000;
-
-    public static void main(String[] args) throws InterruptedException {
-        System.out.println("Wspolbiezny dostep do ConcurrentSkipListSet (iteratory slabo spojne)\n");
-
-        NavigableSet<Integer> sharedSet = new ConcurrentSkipListSet<>();
-        long startNs = System.nanoTime();
-
-        List<Thread> writers = new ArrayList<>();
-        for (int w = 0; w < WRITER_COUNT; w++) {
-            final int writerId = w;
-            Thread writer = new Thread(() -> {
-                int start = writerId * ITEMS_PER_WRITER + 1;
-                int end = start + ITEMS_PER_WRITER;
-                for (int i = end - 1; i >= start; i--) {
-                    sharedSet.add(i);
-                }
-                System.out.printf("[Pisarz-%d] zapisal w odwrotnej kolejnosci zakres [%d..%d]%n",
-                        writerId + 1, start, end - 1);
-            }, "Pisarz-" + (w + 1));
-            writers.add(writer);
-            writer.start();
-        }
-
-        List<Thread> readers = new ArrayList<>();
-        for (int r = 0; r < READER_COUNT; r++) {
-            final int readerId = r + 1;
-            Thread reader = new Thread(() -> {
-                int maxObserved = 0;
-                for (int step = 0; step < 300; step++) {
-                    for (Integer value : sharedSet) {
-                        if (value > maxObserved) {
-                            maxObserved = value;
-                        }
-                    }
-                    try {
-                        Thread.sleep(1);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-                System.out.printf("[Czytelnik-%d] iterowal bez blokad (maksymalna zaobserwowana wartosc: %d)%n",
-                        readerId, maxObserved);
-            }, "Czytelnik-" + readerId);
-            readers.add(reader);
-            reader.start();
-        }
-
-        for (Thread writer : writers) {
-            writer.join();
-        }
-        for (Thread reader : readers) {
-            reader.join();
-        }
-
-        long actualSum = 0L;
-        for (Integer value : sharedSet) {
-            actualSum += value;
-        }
-
-        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
-        int expectedSize = WRITER_COUNT * ITEMS_PER_WRITER;
-        long expectedSum = (long) expectedSize * (expectedSize + 1) / 2L;
-
-        System.out.println("\nPodsumowanie (ConcurrentSkipListSet):");
-        System.out.println("Pierwszy / ostatni element: " + sharedSet.first() + " / " + sharedSet.last());
-        System.out.println("Oczekiwany rozmiar zbioru:  " + expectedSize + " | Rzeczywisty: " + sharedSet.size());
-        System.out.println("Oczekiwana suma elementow:  " + expectedSum + " | Rzeczywista: " + actualSum);
-        System.out.println("Czas wykonania:             " + elapsedMs + " ms");
-    }
-}
-```
-
-### 4. zadanie1d - CopyOnWriteArraySetDemo.java
-```java
-package zadanie1d;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
-public class CopyOnWriteArraySetDemo {
+public class Zadanie1 {
 
-    private static final int WRITER_COUNT = 2;
-    private static final int READER_COUNT = 3;
-    private static final int ITEMS_PER_WRITER = 400;
+    private static final int ITEMS_PER_WRITER = 500;
+
+    static class SyncHashSetWrapper {
+        private final Set<Integer> set = new HashSet<>();
+
+        public synchronized void add(int value) {
+            set.add(value);
+        }
+
+        public synchronized int size() {
+            return set.size();
+        }
+
+        public synchronized long sum() {
+            long total = 0;
+            for (int v : set) {
+                total += v;
+            }
+            return total;
+        }
+    }
 
     public static void main(String[] args) throws InterruptedException {
-        System.out.println("Wspolbiezny dostep do CopyOnWriteArraySet (kopiowanie przy zapisie)\n");
+        System.out.println("a) HashSet z wlasna synchronizacja (metody synchronized)");
+        testCustomHashSet();
 
-        Set<Integer> sharedSet = new CopyOnWriteArraySet<>();
-        long startNs = System.nanoTime();
+        System.out.println("\nb) Collections.synchronizedSet(new HashSet<>())");
+        testSet("synchronizedSet", Collections.synchronizedSet(new HashSet<>()), true);
 
-        List<Thread> writers = new ArrayList<>();
-        for (int w = 0; w < WRITER_COUNT; w++) {
-            final int writerId = w;
-            Thread writer = new Thread(() -> {
-                int start = writerId * ITEMS_PER_WRITER + 1;
-                int end = start + ITEMS_PER_WRITER;
-                for (int i = start; i < end; i++) {
-                    sharedSet.add(i);
-                }
-                System.out.printf("[Pisarz-%d] zakonczyl zapis zakresu [%d..%d]%n",
-                        writerId + 1, start, end - 1);
-            }, "Pisarz-" + (w + 1));
-            writers.add(writer);
-            writer.start();
-        }
+        System.out.println("\nc) ConcurrentSkipListSet");
+        testSet("ConcurrentSkipListSet", new ConcurrentSkipListSet<>(), false);
 
-        List<Thread> readers = new ArrayList<>();
-        for (int r = 0; r < READER_COUNT; r++) {
-            final int readerId = r + 1;
-            Thread reader = new Thread(() -> {
-                int lastSnapshotSize = 0;
-                for (int step = 0; step < 150; step++) {
-                    int count = 0;
-                    for (Integer ignored : sharedSet) {
-                        count++;
+        System.out.println("\nd) CopyOnWriteArraySet");
+        testSet("CopyOnWriteArraySet", new CopyOnWriteArraySet<>(), false);
+    }
+
+    private static void testCustomHashSet() throws InterruptedException {
+        SyncHashSetWrapper wrapper = new SyncHashSetWrapper();
+        Thread w1 = new Thread(() -> {
+            for (int i = 1; i <= ITEMS_PER_WRITER; i++) wrapper.add(i);
+        });
+        Thread w2 = new Thread(() -> {
+            for (int i = ITEMS_PER_WRITER + 1; i <= 2 * ITEMS_PER_WRITER; i++) wrapper.add(i);
+        });
+        Thread r1 = new Thread(() -> {
+            for (int i = 0; i < 20; i++) wrapper.sum();
+        });
+        Thread r2 = new Thread(() -> {
+            for (int i = 0; i < 20; i++) wrapper.size();
+        });
+
+        w1.start(); w2.start(); r1.start(); r2.start();
+        w1.join(); w2.join(); r1.join(); r2.join();
+
+        System.out.println("Rozmiar koncowy: " + wrapper.size() + ", suma: " + wrapper.sum());
+    }
+
+    private static void testSet(String label, Set<Integer> set, boolean lockOnIterate) throws InterruptedException {
+        Thread w1 = new Thread(() -> {
+            for (int i = 1; i <= ITEMS_PER_WRITER; i++) set.add(i);
+        });
+        Thread w2 = new Thread(() -> {
+            for (int i = ITEMS_PER_WRITER + 1; i <= 2 * ITEMS_PER_WRITER; i++) set.add(i);
+        });
+
+        Runnable readerTask = () -> {
+            for (int i = 0; i < 20; i++) {
+                long tempSum = 0;
+                if (lockOnIterate) {
+                    synchronized (set) {
+                        for (Integer v : set) tempSum += v;
                     }
-                    lastSnapshotSize = count;
-                    try {
-                        Thread.sleep(1);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
+                } else {
+                    for (Integer v : set) tempSum += v;
                 }
-                System.out.printf("[Czytelnik-%d] iterowal po migawce bez blokad (ostatnia migawka: %d elem.)%n",
-                        readerId, lastSnapshotSize);
-            }, "Czytelnik-" + readerId);
-            readers.add(reader);
-            reader.start();
-        }
+                if (tempSum < 0) System.out.println(tempSum);
+            }
+        };
 
-        for (Thread writer : writers) {
-            writer.join();
-        }
-        for (Thread reader : readers) {
-            reader.join();
-        }
+        Thread r1 = new Thread(readerTask);
+        Thread r2 = new Thread(readerTask);
 
-        long actualSum = 0L;
-        for (Integer value : sharedSet) {
-            actualSum += value;
-        }
+        w1.start(); w2.start(); r1.start(); r2.start();
+        w1.join(); w2.join(); r1.join(); r2.join();
 
-        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
-        int expectedSize = WRITER_COUNT * ITEMS_PER_WRITER;
-        long expectedSum = (long) expectedSize * (expectedSize + 1) / 2L;
-
-        System.out.println("\nPodsumowanie (CopyOnWriteArraySet):");
-        System.out.println("Oczekiwany rozmiar zbioru: " + expectedSize + " | Rzeczywisty: " + sharedSet.size());
-        System.out.println("Oczekiwana suma elementow: " + expectedSum + " | Rzeczywista: " + actualSum);
-        System.out.println("Czas wykonania:            " + elapsedMs + " ms");
+        long sum = 0;
+        for (Integer v : set) sum += v;
+        System.out.println(label + " -> rozmiar koncowy: " + set.size() + ", suma: " + sum);
     }
 }
 ```
 
-### 5. zadanie2 - MaintenanceSimulationDemo.java
+### 2. zadanie2 - Zadanie2.java
 ```java
 package zadanie2;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Random;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicInteger;
 
-public class MaintenanceSimulationDemo {
+public class Zadanie2 {
 
-    static final class FailureReport {
-        static final FailureReport SHUTDOWN_PILL = new FailureReport(-1, -1, "KONIEC");
-
-        private final int reportId;
-        private final int residentId;
-        private final String issue;
-
-        FailureReport(int reportId, int residentId, String issue) {
-            this.reportId = reportId;
-            this.residentId = residentId;
-            this.issue = issue;
-        }
-
-        @Override
-        public String toString() {
-            return String.format("#%d (Mieszkanie %d: %s)", reportId, residentId, issue);
-        }
-    }
-
-    static final class SimulationConfig {
-        final String name;
-        final int residentCount;
-        final int checkIntervalMs;
-        final double failureProbability;
-        final int minRepairMs;
-        final int maxRepairMs;
-        final int queueCapacity;
-        final long durationMs;
-
-        SimulationConfig(String name, int residentCount, int checkIntervalMs, double failureProbability,
-                         int minRepairMs, int maxRepairMs, int queueCapacity, long durationMs) {
-            this.name = name;
-            this.residentCount = residentCount;
-            this.checkIntervalMs = checkIntervalMs;
-            this.failureProbability = failureProbability;
-            this.minRepairMs = minRepairMs;
-            this.maxRepairMs = maxRepairMs;
-            this.queueCapacity = queueCapacity;
-            this.durationMs = durationMs;
-        }
-    }
-
-    static final class Resident implements Runnable {
-        private static final String[] ISSUES = {
-                "wyciek wody", "brak napiecia", "nieszczelne okno", "awaria domofonu", "niedrozny odplyw"
-        };
-
+    static class Resident extends Thread {
         private final int id;
-        private final SimulationConfig config;
-        private final BlockingQueue<FailureReport> queue;
-        private final AtomicInteger reportCounter;
-        private final AtomicInteger submittedCount;
+        private final BlockingQueue<String> queue;
+        private final int checkIntervalMs;
+        private final double failureProb;
+        private final Random random = new Random();
 
-        Resident(int id, SimulationConfig config, BlockingQueue<FailureReport> queue,
-                 AtomicInteger reportCounter, AtomicInteger submittedCount) {
+        Resident(int id, BlockingQueue<String> queue, int checkIntervalMs, double failureProb) {
             this.id = id;
-            this.config = config;
             this.queue = queue;
-            this.reportCounter = reportCounter;
-            this.submittedCount = submittedCount;
+            this.checkIntervalMs = checkIntervalMs;
+            this.failureProb = failureProb;
         }
 
         @Override
         public void run() {
-            ThreadLocalRandom rnd = ThreadLocalRandom.current();
             try {
-                while (!Thread.currentThread().isInterrupted()) {
-                    Thread.sleep(config.checkIntervalMs);
-                    if (rnd.nextDouble() < config.failureProbability) {
-                        int num = reportCounter.incrementAndGet();
-                        String desc = ISSUES[rnd.nextInt(ISSUES.length)];
-                        FailureReport report = new FailureReport(num, id, desc);
-                        boolean fullBeforePut = queue.remainingCapacity() == 0;
-                        if (fullBeforePut) {
-                            System.out.printf("[Mieszkaniec %d] Kolejka pelna (%d) - oczekiwanie na zgloszenie %s%n",
-                                    id, config.queueCapacity, report);
-                        }
+                while (!isInterrupted()) {
+                    Thread.sleep(checkIntervalMs);
+                    if (random.nextDouble() < failureProb) {
+                        String report = "Awaria z mieszkania #" + id;
                         queue.put(report);
-                        submittedCount.incrementAndGet();
-                        System.out.printf("[Mieszkaniec %d] Zgloszono awarie: %s | w kolejce: %d%n",
-                                id, report, queue.size());
+                        System.out.println("[Mieszkaniec " + id + "] Zgloszono: " + report
+                                + " (kolejka=" + queue.size() + ")");
                     }
                 }
             } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+                interrupt();
             }
         }
     }
 
-    static final class MaintenanceWorker implements Runnable {
-        private final SimulationConfig config;
-        private final BlockingQueue<FailureReport> queue;
-        private final AtomicInteger repairedCount;
+    static class Maintainer extends Thread {
+        private final BlockingQueue<String> queue;
+        private final int minRepairMs;
+        private final int maxRepairMs;
+        private final Random random = new Random();
+        int repairedCount = 0;
 
-        MaintenanceWorker(SimulationConfig config, BlockingQueue<FailureReport> queue,
-                          AtomicInteger repairedCount) {
-            this.config = config;
+        Maintainer(BlockingQueue<String> queue, int minRepairMs, int maxRepairMs) {
             this.queue = queue;
-            this.repairedCount = repairedCount;
+            this.minRepairMs = minRepairMs;
+            this.maxRepairMs = maxRepairMs;
         }
 
         @Override
         public void run() {
-            ThreadLocalRandom rnd = ThreadLocalRandom.current();
             try {
                 while (true) {
                     if (queue.isEmpty()) {
-                        System.out.println("[Konserwator] Brak zgloszen - oczekiwanie na kolejce...");
+                        System.out.println("[Konserwator] Brak zgloszen - czeka...");
                     }
-                    FailureReport report = queue.take();
-                    if (report == FailureReport.SHUTDOWN_PILL) {
+                    String report = queue.take();
+                    if ("STOP".equals(report)) {
                         break;
                     }
-                    int repairTime = config.minRepairMs == config.maxRepairMs
-                            ? config.minRepairMs
-                            : rnd.nextInt(config.minRepairMs, config.maxRepairMs + 1);
-                    System.out.printf("[Konserwator] Rozpoczeto naprawe %s (czas: %d ms)%n",
-                            report, repairTime);
+                    int repairTime = minRepairMs + random.nextInt(maxRepairMs - minRepairMs + 1);
+                    System.out.println("[Konserwator] Naprawia: " + report + " (" + repairTime + " ms)");
                     Thread.sleep(repairTime);
-                    repairedCount.incrementAndGet();
-                    System.out.printf("[Konserwator] Naprawiono %s | pozostalo w kolejce: %d%n",
-                            report, queue.size());
+                    repairedCount++;
                 }
             } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+                interrupt();
             }
         }
     }
 
-    public static void main(String[] args) throws InterruptedException {
-        System.out.println("Symulacja konserwatora budynku z wykorzystaniem BlockingQueue\n");
+    private static void runTest(String name, int residentsCount, int checkMs, double prob,
+                                int minRepairMs, int maxRepairMs) throws InterruptedException {
+        System.out.println("=== " + name + " ===");
+        System.out.printf("Osoby=%d, odstep=%d ms, p=%.2f, naprawa=%d-%d ms%n",
+                residentsCount, checkMs, prob, minRepairMs, maxRepairMs);
 
-        List<SimulationConfig> scenarios = List.of(
-                new SimulationConfig("Scenariusz 1: Niska czestotliwosc awarii",
-                        3, 300, 0.25, 100, 300, 10, 1800),
-                new SimulationConfig("Scenariusz 2: Srednie obciazenie budynku",
-                        5, 220, 0.50, 150, 400, 10, 2000),
-                new SimulationConfig("Scenariusz 3: Wysokie obciazenie i maly bufor",
-                        7, 150, 0.75, 300, 600, 4, 2000)
-        );
-
-        for (SimulationConfig cfg : scenarios) {
-            runScenario(cfg);
-        }
-    }
-
-    private static void runScenario(SimulationConfig cfg) throws InterruptedException {
-        System.out.printf("=== %s ===%n", cfg.name);
-        System.out.printf("Parametry: osoby=%d, odstep=%d ms, p=%.2f, naprawa=%d-%d ms, bufor=%d%n",
-                cfg.residentCount, cfg.checkIntervalMs, cfg.failureProbability,
-                cfg.minRepairMs, cfg.maxRepairMs, cfg.queueCapacity);
-
-        BlockingQueue<FailureReport> queue = new LinkedBlockingQueue<>(cfg.queueCapacity);
-        AtomicInteger reportCounter = new AtomicInteger(0);
-        AtomicInteger submittedCount = new AtomicInteger(0);
-        AtomicInteger repairedCount = new AtomicInteger(0);
-
-        Thread maintainer = new Thread(
-                new MaintenanceWorker(cfg, queue, repairedCount), "Konserwator");
+        BlockingQueue<String> queue = new LinkedBlockingQueue<>(5);
+        Maintainer maintainer = new Maintainer(queue, minRepairMs, maxRepairMs);
         maintainer.start();
 
-        List<Thread> residents = new ArrayList<>();
-        for (int i = 1; i <= cfg.residentCount; i++) {
-            Thread resident = new Thread(
-                    new Resident(i, cfg, queue, reportCounter, submittedCount), "Mieszkaniec-" + i);
-            residents.add(resident);
-            resident.start();
+        Resident[] residents = new Resident[residentsCount];
+        for (int i = 0; i < residentsCount; i++) {
+            residents[i] = new Resident(i + 1, queue, checkMs, prob);
+            residents[i].start();
         }
 
-        Thread.sleep(cfg.durationMs);
+        Thread.sleep(1800);
 
-        for (Thread resident : residents) {
-            resident.interrupt();
+        for (Resident r : residents) {
+            r.interrupt();
         }
-        for (Thread resident : residents) {
-            resident.join();
+        for (Resident r : residents) {
+            r.join();
         }
 
-        queue.put(FailureReport.SHUTDOWN_PILL);
+        queue.put("STOP");
         maintainer.join();
+        System.out.println("Naprawiono lacznie: " + maintainer.repairedCount + "\n");
+    }
 
-        System.out.printf("Podsumowanie [%s]: zgloszono=%d, naprawiono=%d, w kolejce=%d%n%n",
-                cfg.name, submittedCount.get(), repairedCount.get(), queue.size());
+    public static void main(String[] args) throws InterruptedException {
+        runTest("Test 1 (malo awarii)", 3, 300, 0.30, 100, 300);
+        runTest("Test 2 (srednie obciazenie)", 5, 220, 0.55, 150, 350);
+        runTest("Test 3 (duzo awarii)", 7, 150, 0.80, 250, 450);
     }
 }
 ```

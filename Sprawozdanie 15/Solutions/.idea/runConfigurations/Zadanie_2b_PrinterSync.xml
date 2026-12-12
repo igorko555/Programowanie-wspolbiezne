@@ -1,7 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Zadanie 2b - Printer Synchronized" type="Application" factoryName="Application">
-    <option name="MAIN_CLASS_NAME" value="zadanie2b_sync.SynchronizedPrinterDemo" />
-    <module name="Lab15_Solutions" />
-    <method v="2"><option name="Make" enabled="true" /></method>
-  </configuration>
-</component>

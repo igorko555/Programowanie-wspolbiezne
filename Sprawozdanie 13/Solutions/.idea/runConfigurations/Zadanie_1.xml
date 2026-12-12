@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Zadanie 1" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="zadanie1.Zadanie1" />
+    <module name="Lab13_Solutions" />
+    <method v="2"><option name="Make" enabled="true" /></method>
+  </configuration>
+</component>

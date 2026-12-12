@@ -1,7 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Zadanie 2c - ReadWriteLockAccess" type="Application" factoryName="Application">
-    <option name="MAIN_CLASS_NAME" value="zadanie2c.ReadWriteLockAccessDemo" />
-    <module name="Lab14_Solutions" />
-    <method v="2"><option name="Make" enabled="true" /></method>
-  </configuration>
-</component>
